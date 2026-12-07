@@ -1,4 +1,4 @@
-"""圆桌论坛多智能体接力编排：结构化 @ 点名、自动/分步推进、主持人汇总。"""
+"""圆桌论坛多智能体编排：自动 @ 点名 / 手动顺序接力、无限轮数、主持人汇总、成员工具与工作区。"""
 
 from __future__ import annotations
 
@@ -76,14 +76,22 @@ def build_mention_tool(roster: list[dict], sink: list[dict]) -> list:
 
 
 def _round_directive(member_name: str, focus: str) -> str:
-    tail = (
-        f"发言结尾判断是否需他人接棒：需要则调用 mention_agent(name, focus) 点名一位名单内成员，"
-        f"不需要则不要点名；不要点名你自己「{member_name}」。"
-    )
     head = f"[圆桌接力] 现在轮到你（{member_name}）发言。"
     if focus:
         head += f"上一位希望你重点回应：{focus}"
+    tail = (
+        "发言结尾判断是否需他人接棒：需要则调用 mention_agent(name, focus) 点名一位名单内成员，"
+        f"不需要则不要点名；不要点名你自己「{member_name}」。"
+    )
     return f"{head} 请承接上文、推进议题，避免重复已说过的内容（同一成员整场最多发言 {MAX_SAME_SPEAKER} 次）。{tail}"
+
+
+def _order_directive(member_name: str) -> str:
+    return (
+        f"[圆桌·顺序] 现在按既定顺序轮到你（{member_name}）发言。"
+        "请承接上文、从你的角色视角推进议题，避免重复已说过的内容；"
+        "如认为讨论已充分可在结尾说明，但不要点名成员。"
+    )
 
 
 def _summarize_directive(moderator_name: str) -> str:
@@ -134,31 +142,36 @@ async def _forward(frame: str, speaker: str, member_id: str, rnd: int) -> str | 
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
+_CURRENT_ROUND = [0]
+
+
 async def _run_speaker_turn(
     *, user_id, conversation_id, content, attachment_ids, member_cfg,
     speaker, speaker_member_id, roster, first_round, source,
+    tools_enabled=True, allowed_tools=None, workspace="", inject_mention=False,
 ) -> AsyncGenerator[object, None]:
     """驱动一位成员发言，透传带发言人标记的事件；产出 (kind, payload)。kind 为 final/abort。"""
     from app.services.agent.conversation.chat import async_stream_chat
 
     mentions: list[dict] = []
-    async for frame in async_stream_chat(
-        {
-            "user_id": user_id,
-            "conversation_id": conversation_id,
-            "content": content,
-            "attachment_ids": attachment_ids,
-            "member_override": member_cfg,
-            "speaker": speaker,
-            "speaker_member_id": speaker_member_id,
-            "extra_tool_groups": build_mention_tool(roster, mentions) if not speaker.endswith("（汇总）") else [],
-            "save_user_message": first_round,
-            "require_roundtable": True,
-            "tools_enabled": True,
-            "source": source,
-            "include_final_content": True,
-        }
-    ):
+    payload = {
+        "user_id": user_id,
+        "conversation_id": conversation_id,
+        "content": content,
+        "attachment_ids": attachment_ids,
+        "member_override": member_cfg,
+        "speaker": speaker,
+        "speaker_member_id": speaker_member_id,
+        "extra_tool_groups": build_mention_tool(roster, mentions) if inject_mention else [],
+        "save_user_message": first_round,
+        "require_roundtable": True,
+        "tools_enabled": tools_enabled,
+        "toolkit_workspace": workspace or None,
+        "toolkit_tool_filter": list(allowed_tools or []) if tools_enabled else None,
+        "source": source,
+        "include_final_content": True,
+    }
+    async for frame in async_stream_chat(payload):
         if frame.startswith("event: error"):
             yield "abort", frame
             return
@@ -175,11 +188,8 @@ async def _run_speaker_turn(
             yield "frame", relabeled
 
 
-_CURRENT_ROUND = [0]
-
-
 async def async_stream_roundtable(params: dict) -> AsyncGenerator[str, None]:
-    """圆桌生成器：可被 stream_manager 托管；首轮开桌，断点可续跑。"""
+    """圆桌生成器：可被 stream_manager 托管；首轮开桌，断点/分步/手动收尾均可续跑。"""
     user_id = params["user_id"]
     conversation_id = params["conversation_id"]
     content = params.get("content") or ""
@@ -209,20 +219,23 @@ async def async_stream_roundtable(params: dict) -> AsyncGenerator[str, None]:
         by_name = {r.name: r for r in members}
         by_id = {r.id: r for r in members}
         active_names = set(by_name)
-        max_rounds = int(max_rounds_override or cfg.max_rounds or 8)
+        relay = cfg.relay or "mention"
+        override_rounds = max_rounds_override if max_rounds_override is not None else None
+        max_rounds = int(override_rounds if override_rounds is not None else (cfg.max_rounds or 0))
 
         state = _load(conv.roundtable_state)
         if not state.get("phase"):
             state = {
                 "phase": "discuss", "topic": content, "topic_saved": False,
-                "pending": [{"name": members[0].name, "focus": ""}],
-                "rounds_used": 0, "counts": {}, "mode": mode,
-                "summarized": False,
+                "pending": ([{"name": members[0].name, "focus": ""}] if relay == "mention" else []),
+                "rounds_used": 0, "counts": {}, "mode": mode, "relay": relay,
+                "order_cursor": 0, "summarized": False,
             }
             conv.roundtable_state = json.dumps(state, ensure_ascii=False)
             await session.commit()
         else:
             state.setdefault("mode", mode)
+            state.setdefault("relay", relay)
             mode = state.get("mode") or mode
         topic = state.get("topic") or content
 
@@ -231,7 +244,7 @@ async def async_stream_roundtable(params: dict) -> AsyncGenerator[str, None]:
             conv = await session.get(AgentConversation, conversation_id)
             state = _load(conv.roundtable_state)
             phase = state.get("phase")
-            counts = state.get("counts") or {}
+            relay = state.get("relay") or cfg.relay or "mention"
 
             if phase == "done":
                 yield _sse("roundtable_done", {"conversation_id": conversation_id})
@@ -243,21 +256,26 @@ async def async_stream_roundtable(params: dict) -> AsyncGenerator[str, None]:
                     {"session": session, "user": user, "roundtable_id": cfg.id,
                      "member_id": moderator.id}
                 )
+                rt_ctx = resolve["roundtable"] if resolve else {}
                 member_cfg = resolve["config"] if resolve else {}
                 speaker_label = f"{moderator.name}（汇总）"
                 rnd = int(state.get("rounds_used") or 0) + 1
                 _CURRENT_ROUND[0] = rnd
+                conv.roundtable_state = json.dumps(state, ensure_ascii=False)
+                await session.commit()
                 yield _sse("round_start", {
                     "speaker": speaker_label, "speaker_member_id": moderator.id,
                     "round": rnd, "color": moderator.color, "total": max_rounds,
-                    "mode": mode, "summary": True,
+                    "mode": mode, "relay": relay, "summary": True,
                 })
                 async for kind, payload in _run_speaker_turn(
                     user_id=user_id, conversation_id=conversation_id,
                     content=_summarize_directive(moderator.name), attachment_ids=[],
                     member_cfg=member_cfg, speaker=speaker_label,
                     speaker_member_id=moderator.id, roster=roster, first_round=False,
-                    source=source,
+                    source=source, tools_enabled=bool(rt_ctx.get("tools_enabled")),
+                    allowed_tools=rt_ctx.get("allowed_tools"),
+                    workspace=rt_ctx.get("workspace") or "", inject_mention=False,
                 ):
                     if kind == "abort":
                         yield payload
@@ -274,18 +292,36 @@ async def async_stream_roundtable(params: dict) -> AsyncGenerator[str, None]:
                 return
 
             # phase == discuss
-            if (not state.get("pending")) or int(state.get("rounds_used") or 0) >= max_rounds:
+            rounds_used = int(state.get("rounds_used") or 0)
+            if max_rounds and rounds_used >= max_rounds:
                 state["phase"] = "summarizing" if cfg.moderator_member_id else "done"
                 conv.roundtable_state = json.dumps(state, ensure_ascii=False)
                 await session.commit()
                 continue
-            picked = _pick_next(state, active_names)
-            if picked is None:
-                state["phase"] = "summarizing" if cfg.moderator_member_id else "done"
-                conv.roundtable_state = json.dumps(state, ensure_ascii=False)
-                await session.commit()
-                continue
-            name, focus = picked
+
+            if relay == "order":
+                cursor = int(state.get("order_cursor") or 0)
+                name = members[cursor % len(members)].name
+                focus = ""
+                state["order_cursor"] = cursor + 1
+                inject_mention = False
+                directive = _order_directive(name)
+            else:
+                if not state.get("pending"):
+                    state["phase"] = "summarizing" if cfg.moderator_member_id else "done"
+                    conv.roundtable_state = json.dumps(state, ensure_ascii=False)
+                    await session.commit()
+                    continue
+                picked = _pick_next(state, active_names)
+                if picked is None:
+                    state["phase"] = "summarizing" if cfg.moderator_member_id else "done"
+                    conv.roundtable_state = json.dumps(state, ensure_ascii=False)
+                    await session.commit()
+                    continue
+                name, focus = picked
+                inject_mention = True
+                directive = _round_directive(name, focus)
+
             member = by_name[name]
             resolve = await async_resolve_member(
                 {"session": session, "user": user, "roundtable_id": cfg.id,
@@ -296,16 +332,18 @@ async def async_stream_roundtable(params: dict) -> AsyncGenerator[str, None]:
                 await session.commit()
                 continue
             member_cfg = resolve["config"]
-            rnd = int(state["rounds_used"]) + 1
+            rt_ctx = resolve["roundtable"]
+            rnd = rounds_used + 1
             _CURRENT_ROUND[0] = rnd
             first_round = not state.get("topic_saved")
-            turn_content = topic if first_round else _round_directive(name, focus)
+            turn_content = topic if first_round else directive
             conv.roundtable_state = json.dumps(state, ensure_ascii=False)
             await session.commit()
 
         yield _sse("round_start", {
             "speaker": name, "speaker_member_id": member.id, "round": rnd,
-            "color": member.color, "total": max_rounds, "mode": mode, "summary": False,
+            "color": member.color, "total": max_rounds, "mode": mode,
+            "relay": relay, "summary": False,
         })
         mentions: list[dict] = []
         async for kind, payload in _run_speaker_turn(
@@ -313,6 +351,9 @@ async def async_stream_roundtable(params: dict) -> AsyncGenerator[str, None]:
             attachment_ids=attachment_ids if first_round else [], member_cfg=member_cfg,
             speaker=name, speaker_member_id=member.id, roster=roster,
             first_round=first_round, source=source,
+            tools_enabled=bool(rt_ctx.get("tools_enabled")),
+            allowed_tools=rt_ctx.get("allowed_tools"),
+            workspace=rt_ctx.get("workspace") or "", inject_mention=inject_mention,
         ):
             if kind == "abort":
                 yield payload
@@ -329,14 +370,15 @@ async def async_stream_roundtable(params: dict) -> AsyncGenerator[str, None]:
             state["rounds_used"] = int(state.get("rounds_used") or 0) + 1
             counts = state.setdefault("counts", {})
             counts[name] = int(counts.get(name) or 0) + 1
-            new_pending = []
-            for item in mentions:
-                target = item.get("name")
-                if not target or target not in active_names or target == name:
-                    continue
-                new_pending.append({"name": target, "focus": item.get("focus", "")})
-            if new_pending:
-                state["pending"] = (state.get("pending") or []) + new_pending
+            if relay == "mention":
+                new_pending = []
+                for item in mentions:
+                    target = item.get("name")
+                    if not target or target not in active_names or target == name:
+                        continue
+                    new_pending.append({"name": target, "focus": item.get("focus", "")})
+                if new_pending:
+                    state["pending"] = (state.get("pending") or []) + new_pending
             conv.roundtable_state = json.dumps(state, ensure_ascii=False)
             await session.commit()
 

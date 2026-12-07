@@ -3,14 +3,23 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import ApiError
-from app.models import AgentMessage, RoundtableConfig, RoundtableMember, User
-from app.services.agent.config.user_config import async_effective
+from app.models import (
+    AgentMessage,
+    ModelPreset,
+    RoundtableConfig,
+    RoundtableMember,
+    User,
+)
+from app.services.agent.config.user_config import async_effective, async_system_defaults
+from app.services.agent.runtime.scope_bridge import WORKSPACE_ROOT, roundtable_workspace
 from app.utils.mask import SENTINEL, mask_secret
 
 MAX_MEMBERS = 20
@@ -32,12 +41,21 @@ def _member_dict(row: RoundtableMember) -> dict:
     llm = _load(row.llm_config)
     if llm.get("api_key"):
         llm["api_key"] = mask_secret(llm["api_key"])
+    try:
+        allowed = json.loads(row.allowed_tools or "[]")
+        allowed = allowed if isinstance(allowed, list) else []
+    except (ValueError, TypeError):
+        allowed = []
     return {
         "id": row.id,
         "name": row.name,
         "description": row.description,
         "system_prompt": row.system_prompt,
         "llm_config": llm,
+        "model_source": row.model_source or "own",
+        "preset_id": row.preset_id,
+        "tools_enabled": bool(row.tools_enabled),
+        "allowed_tools": allowed,
         "color": row.color,
         "sort_order": row.sort_order,
         "is_active": row.is_active,
@@ -58,7 +76,10 @@ async def _cfg_dict(session: AsyncSession, cfg: RoundtableConfig) -> dict:
         "description": cfg.description,
         "enabled": cfg.enabled,
         "max_rounds": cfg.max_rounds,
+        "relay": cfg.relay or "mention",
         "moderator_member_id": cfg.moderator_member_id,
+        "workspace_enabled": bool(cfg.workspace_enabled),
+        "workspace_path": cfg.workspace_path or "",
         "members": [_member_dict(row) for row in rows],
         "created_at": cfg.created_at.isoformat() if cfg.created_at else None,
         "updated_at": cfg.updated_at.isoformat() if cfg.updated_at else None,
@@ -143,11 +164,29 @@ async def async_save(params: dict) -> dict:
         cfg = RoundtableConfig(user_id=user_id, name=name)
         session.add(cfg)
         await session.flush()
+    old_ws = cfg.workspace_path or "" if cfg.id else ""
     cfg.name = name
     cfg.description = str(data.get("description") or "")[:500]
-    cfg.max_rounds = max(1, min(int(data.get("max_rounds") or 8), 50))
+    raw_rounds = int(data.get("max_rounds") if data.get("max_rounds") is not None else 8)
+    cfg.max_rounds = 0 if raw_rounds <= 0 else max(1, min(raw_rounds, 200))
+    if data.get("relay") in ("mention", "order"):
+        cfg.relay = data["relay"]
     if "enabled" in data:
         cfg.enabled = bool(data["enabled"])
+
+    # 圆桌单独工作区：路径 = user_{id}/{圆桌名}；改名时尽力搬迁，启用时创建
+    cfg.workspace_enabled = bool(data.get("workspace_enabled", cfg.workspace_enabled))
+    new_ws = roundtable_workspace({"user_id": user_id, "name": name})
+    if old_ws and old_ws != new_ws and os.path.isdir(old_ws) and not os.path.exists(new_ws):
+        try:
+            os.makedirs(os.path.dirname(new_ws), exist_ok=True)
+            os.replace(old_ws, new_ws)
+        except OSError:
+            pass  # 搬迁失败（占用/跨卷）则保留原路径，避免丢失数据
+            new_ws = old_ws
+    cfg.workspace_path = new_ws
+    if cfg.workspace_enabled:
+        os.makedirs(new_ws, exist_ok=True)
 
     old = {row.id: row for row in await _members(session, cfg.id)}
     keep: set[str] = set()
@@ -166,6 +205,11 @@ async def async_save(params: dict) -> dict:
         row.description = str(item.get("description") or "")[:500]
         row.system_prompt = str(item.get("system_prompt") or "")
         row.color = str(item.get("color") or "")[:20]
+        source = item.get("model_source")
+        if source in ("system", "own", "custom", "preset"):
+            row.model_source = source
+        preset_id = item.get("preset_id")
+        row.preset_id = str(preset_id) if preset_id else None
         incoming = item.get("llm_config") or {}
         merged = dict(_load(row.llm_config))
         for key in LLM_FIELDS:
@@ -176,6 +220,13 @@ async def async_save(params: dict) -> dict:
                 continue
             merged[key] = value
         row.llm_config = json.dumps(merged, ensure_ascii=False)
+        row.tools_enabled = bool(item.get("tools_enabled", row.tools_enabled or False))
+        allowed = item.get("allowed_tools")
+        if isinstance(allowed, list):
+            row.allowed_tools = json.dumps(
+                [str(x) for x in allowed if isinstance(x, (str, int, float))][:64],
+                ensure_ascii=False,
+            )
         row.sort_order = int(item.get("sort_order") if item.get("sort_order") is not None else index)
         row.is_active = bool(item.get("is_active", True)) if "is_active" in item else True
         keep.add(row.id)
@@ -197,16 +248,32 @@ async def async_save(params: dict) -> dict:
     return await _cfg_dict(session, cfg)
 
 
+def _safe_remove_workspace(user_id: str, path: str) -> None:
+    """仅删除位于当前用户目录下的圆桌工作区，防越权删除。"""
+    if not path:
+        return
+    user_root = os.path.realpath(str(WORKSPACE_ROOT / f"user_{user_id}"))
+    target = os.path.realpath(path)
+    if target == user_root or not target.startswith(user_root + os.sep):
+        return
+    if os.path.isdir(target):
+        shutil.rmtree(target, ignore_errors=True)
+
+
 async def async_delete(params: dict) -> None:
     session: AsyncSession = params["session"]
-    cfg = await _get_cfg(session, params["user_id"], params.get("roundtable_id"))
+    user_id = params["user_id"]
+    cfg = await _get_cfg(session, user_id, params.get("roundtable_id"))
     if cfg is None:
         raise ApiError("圆桌论坛不存在", code=404)
+    workspace_path = cfg.workspace_path or ""
     await session.execute(
         sql_delete(RoundtableMember).where(RoundtableMember.roundtable_id == cfg.id)
     )
     await session.delete(cfg)
     await session.commit()
+    if params.get("remove_workspace", True):
+        _safe_remove_workspace(user_id, workspace_path)
 
 
 async def async_enabled(params: dict) -> dict | None:
@@ -220,8 +287,33 @@ async def async_enabled(params: dict) -> dict | None:
     return await _cfg_dict(session, cfg)
 
 
+def _preset_config(preset: ModelPreset) -> dict:
+    return {
+        "provider": preset.provider or "openai-compatible",
+        "base_url": preset.base_url or "",
+        "api_key": preset.api_key or "",
+        "model": preset.model or "",
+        "temperature": preset.temperature,
+        "max_tokens": preset.max_tokens,
+        "context_window": preset.context_window,
+        "stream": preset.stream,
+        "think": preset.think,
+        "thinking_budget": preset.thinking_budget,
+        "reasoning_effort": preset.reasoning_effort or "medium",
+        "source": "preset",
+    }
+
+
+def _allowed_list(row: RoundtableMember) -> list[str]:
+    try:
+        data = json.loads(row.allowed_tools or "[]")
+        return [str(x) for x in data if x] if isinstance(data, list) else []
+    except (ValueError, TypeError):
+        return []
+
+
 async def async_resolve_member(params: dict) -> dict | None:
-    """返回成员 + 覆盖到用户配置上的 llm/prompt，以及可 @ 的名单。"""
+    """返回成员 + 按 model_source 解析出的完整模型配置，以及成员工具与圆桌工作区/接力信息。"""
     session: AsyncSession = params["session"]
     user: User = params["user"]
     cfg = await _get_cfg(session, user.id, params.get("roundtable_id"))
@@ -240,12 +332,25 @@ async def async_resolve_member(params: dict) -> dict | None:
         member = next((row for row in members if row.is_active), None)
     if member is None:
         return None
-    base = await async_effective({"session": session, "user": user})
-    overrides = {key: value for key, value in _load(member.llm_config).items()
-                 if key in LLM_FIELDS and value not in (None, "")}
-    base.update(overrides)
+
+    source = member.model_source or "own"
+    if source == "system":
+        base = await async_system_defaults({"session": session})
+    elif source == "preset":
+        preset = await session.get(ModelPreset, member.preset_id or "") if member.preset_id else None
+        if preset is not None and preset.user_id == user.id:
+            base = _preset_config(preset)
+        else:
+            base = await async_effective({"session": session, "user": user})
+    else:  # own / custom
+        base = await async_effective({"session": session, "user": user})
+        if source == "custom":
+            overrides = {key: value for key, value in _load(member.llm_config).items()
+                         if key in LLM_FIELDS and value not in (None, "")}
+            base.update(overrides)
     if member.system_prompt:
         base["system_prompt"] = member.system_prompt
+
     roster = [
         {
             "id": row.id, "name": row.name, "description": row.description,
@@ -260,9 +365,13 @@ async def async_resolve_member(params: dict) -> dict | None:
             "id": cfg.id,
             "name": cfg.name,
             "max_rounds": cfg.max_rounds,
+            "relay": cfg.relay or "mention",
             "moderator_member_id": cfg.moderator_member_id,
+            "workspace": cfg.workspace_path if cfg.workspace_enabled else "",
             "member_id": member.id,
             "member_name": member.name,
+            "tools_enabled": bool(member.tools_enabled),
+            "allowed_tools": _allowed_list(member),
         },
         "roster": roster,
     }

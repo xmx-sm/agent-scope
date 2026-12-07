@@ -260,7 +260,12 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
             except Exception:  # noqa: BLE001 - 未配置 embedding / 无库时不阻断对话
                 knowledge_text = ""
             if tools_enabled:
-                toolkit = await async_build_toolkit({"session": session, "user": user})
+                toolkit = await async_build_toolkit({
+                    "session": session,
+                    "user": user,
+                    "workspace": params.get("toolkit_workspace"),
+                    "tool_filter": params.get("toolkit_tool_filter"),
+                })
                 if super_ctx and super_ctx.get("role") == "main" and super_depth == 0:
                     from app.services.agent.collaboration.super_tools import build_super_group
 

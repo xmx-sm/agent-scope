@@ -334,6 +334,41 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  async function roundtableFinish() {
+    if (!currentId.value) return
+    try {
+      const response = await fetch(`${apiBase}/agent/roundtable/finish/${currentId.value}`, {
+        method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' })
+      })
+      if (!response.ok) {
+        let message = `HTTP ${response.status}`
+        try { message = (await response.json()).msg || message } catch { /* keep status */ }
+        ElMessage.warning(message)
+        return
+      }
+      const ct = response.headers.get('content-type') || ''
+      if (ct.includes('text/event-stream') && response.body) {
+        // 无进行中任务：直接起一条汇总流
+        streaming.value = true
+        roundtableWaiting.value = false
+        streamText.value = ''
+        try {
+          await readStream(response)
+          await finishStream()
+        } finally {
+          streaming.value = false
+          controller = null
+          markLastDone()
+        }
+      } else {
+        // 已有进行中的生成流：它会在读到新 phase 后自动进入汇总，当前连接继续输出
+        ElMessage.success('已请求结束，正在汇总…')
+      }
+    } catch (error) {
+      ElMessage.warning(error.message || '结束失败')
+    }
+  }
+
   /**
    * 页面刷新/重新进入时，如果最后一条是用户消息（说明上一轮还没落库），
    * 尝试从后端重放进行中的生成任务。
@@ -471,6 +506,7 @@ export const useChatStore = defineStore('chat', () => {
     send,
     roundtableSend,
     roundtableContinue,
+    roundtableFinish,
     stop,
     reset,
     loadStats,

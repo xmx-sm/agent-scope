@@ -154,6 +154,29 @@ async def init_db() -> None:
                     "protocol_config TEXT NOT NULL DEFAULT '{}'"
                 )
             )
+            for column, ddl in (
+                ("relay", "VARCHAR(10) NOT NULL DEFAULT 'mention'"),
+                ("workspace_enabled", "BOOLEAN NOT NULL DEFAULT FALSE"),
+                ("workspace_path", "VARCHAR(1000) NOT NULL DEFAULT ''"),
+            ):
+                await conn.execute(
+                    text(
+                        f"ALTER TABLE roundtable_configs ADD COLUMN IF NOT EXISTS "
+                        f"{column} {ddl}"
+                    )
+                )
+            for column, ddl in (
+                ("model_source", "VARCHAR(10) NOT NULL DEFAULT 'own'"),
+                ("preset_id", "VARCHAR(36)"),
+                ("tools_enabled", "BOOLEAN NOT NULL DEFAULT FALSE"),
+                ("allowed_tools", "TEXT NOT NULL DEFAULT '[]'"),
+            ):
+                await conn.execute(
+                    text(
+                        f"ALTER TABLE roundtable_members ADD COLUMN IF NOT EXISTS "
+                        f"{column} {ddl}"
+                    )
+                )
 
 
 async def close_db() -> None:

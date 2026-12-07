@@ -27,6 +27,7 @@ from app.schemas.agent.resources import (
     ToggleIn,
 )
 from app.schemas.agent.roundtable import (
+    ModelPresetIn,
     RoundtableConversationIn,
     RoundtableSaveIn,
     RoundtableStreamIn,
@@ -56,6 +57,7 @@ __all__ = [
     "RoundtableSaveIn",
     "RoundtableConversationIn",
     "RoundtableStreamIn",
+    "ModelPresetIn",
     "A2APeerIn",
     "A2AInvokeIn",
     "A2AInboundIn",

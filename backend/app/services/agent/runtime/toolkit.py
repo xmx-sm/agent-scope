@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import User
 # from app.services.agent.knowledge import rag as rag_service  # 公网部署：禁用 RAG 工具
 from app.services.agent.runtime.scope_bridge import ROOT  # noqa: F401 确保 scope 路径已注入
-from app.services.agent.runtime.scope_bridge import user_workspace
+from app.services.agent.runtime.scope_bridge import WORKSPACE_ROOT, user_workspace
 from app.services.config.service import async_get_config
 # from app.services.access.security.db_policy import (  # 公网部署：禁用数据库工具
 #     apply_db_policy,
@@ -50,23 +50,22 @@ def _within(root: str, path: str) -> bool:
     return target == base or target.startswith(base + os.sep)
 
 
-def _sandbox_tool_files(fn: Callable[..., Awaitable[Any]], user_id: str,
-                        default_mail_dir: bool = False) -> Callable[..., Awaitable[Any]]:
-    """限制工具只能读写当前用户目录内的本地文件。
+def _sandbox_tool_files(fn: Callable[..., Awaitable[Any]], workspace: str,
+                        read_root: str, default_mail_dir: bool = False
+                        ) -> Callable[..., Awaitable[Any]]:
+    """限制工具只能读写指定工作目录内的本地文件。
 
     net / mail 组默认可用：
     - download / screenshot 的 save_path、邮件附件目录会写盘；
     - extract_pdf 的 pdf_path、邮件 attachments 会读本地文件。
     若不在服务端做路径约束，用户可以借这些参数覆盖 backend/.env 或读取源码。
 
-    写入只允许在个人 workspace；读取额外允许 user_<id>/attachments 等用户目录内容。
+    写入只允许在 workspace；读取额外允许 read_root 下的内容。
+    圆桌成员可把 workspace 指向该圆桌的独立工作区。
     """
-    workspace = user_workspace({"user_id": user_id})
-    user_root = os.path.dirname(workspace)
-
     async def call(**kwargs):
-        """执行工具前校验用户目录边界。"""
-        # 邮件附件默认落在个人 workspace，避免落到服务端 cwd。
+        """执行工具前校验工作目录边界。"""
+        # 邮件附件默认落在工作区，避免落到服务端 cwd。
         if default_mail_dir and not kwargs.get("attachment_dir"):
             kwargs["attachment_dir"] = os.path.join(workspace, "email_attachments")
         for key in ("save_path", "attachment_dir"):
@@ -77,7 +76,7 @@ def _sandbox_tool_files(fn: Callable[..., Awaitable[Any]], user_id: str,
                 return {
                     "code": 400,
                     "data": None,
-                    "message": f"错误：{key} 必须位于用户工作目录内（{workspace}）",
+                    "message": f"错误：{key} 必须位于工作目录内（{workspace}）",
                 }
         read_paths = [kwargs.get("pdf_path")]
         attachments = kwargs.get("attachments")
@@ -86,11 +85,11 @@ def _sandbox_tool_files(fn: Callable[..., Awaitable[Any]], user_id: str,
         for value in read_paths:
             if value in (None, ""):
                 continue
-            if not _within(user_root, str(value)):
+            if not _within(read_root, str(value)):
                 return {
                     "code": 400,
                     "data": None,
-                    "message": f"错误：文件路径必须位于用户目录内（{user_root}）",
+                    "message": f"错误：文件路径必须位于工作目录内（{read_root}）",
                 }
         return await fn(**kwargs)
 
@@ -135,6 +134,10 @@ async def async_build_toolkit(params: dict) -> Toolkit:
     """
     session: AsyncSession = params["session"]
     user: User = params["user"]
+    user_root = str(WORKSPACE_ROOT / f"user_{user.id}")
+    workspace = str(params.get("workspace") or os.path.join(user_root, "workspace"))
+    os.makedirs(workspace, exist_ok=True)
+    tool_filter = params.get("tool_filter")  # None=沿用用户全部已授权工具；list=成员级收窄
     view = await async_tool_view({"session": session, "user": user})
     # ---- 公网部署安全策略：禁用数据库与 RAG 工具（2026-11-23）----
     # db_policy = await async_get_db_policy({"session": session})
@@ -190,6 +193,26 @@ async def async_build_toolkit(params: dict) -> Toolkit:
     )
     if not allow_shell:
         group_enabled["sys"] = False
+
+    if tool_filter is not None:
+        allow_groups: set[str] = set()
+        allow_pairs: set[tuple[str, str]] = set()
+        for item in tool_filter:
+            text = str(item or "")
+            if not text:
+                continue
+            if ":" in text:
+                group, tool_name = text.split(":", 1)
+                allow_pairs.add((group, tool_name))
+            else:
+                allow_groups.add(text)
+        enabled = {
+            key for key in enabled if key[0] in allow_groups or key in allow_pairs
+        }
+        group_enabled = {
+            name: (bool(on) and (name in allow_groups or any(k[0] == name for k in enabled)))
+            for name, on in group_enabled.items()
+        }
 
     basic_tools = []
     # ---- 公网部署安全策略：禁用系统文件夹访问（2026-11-23）----
@@ -270,12 +293,12 @@ async def async_build_toolkit(params: dict) -> Toolkit:
         #     "async_db_write_tools": (db_write, "数据库写入"),
         # },
         "net": {
-            "async_req_tools": (_sandbox_tool_files(async_req_tools, user.id), "HTTP 请求/下载"),
-            "async_crawl_tools": (_sandbox_tool_files(async_crawl_tools, user.id), "网页抓取/截图"),
+            "async_req_tools": (_sandbox_tool_files(async_req_tools, workspace, user_root), "HTTP 请求/下载"),
+            "async_crawl_tools": (_sandbox_tool_files(async_crawl_tools, workspace, user_root), "网页抓取/截图"),
         },
         "mail": {
             "async_email_tools": (
-                _sandbox_tool_files(email_run, user.id, default_mail_dir=True),
+                _sandbox_tool_files(email_run, workspace, user_root, default_mail_dir=True),
                 "邮件收发",
             )
         },

@@ -144,6 +144,13 @@
           @keydown.enter.exact.prevent="send"
         />
         <el-button
+          v-if="currentIsRoundtable && hasDiscussion"
+          type="warning"
+          plain
+          :icon="Finished"
+          @click="finishRoundtable"
+        >结束并汇总</el-button>
+        <el-button
           v-if="currentIsRoundtable && roundtableWaiting && !streaming"
           type="success"
           :icon="Promotion"
@@ -171,6 +178,7 @@ import {
   ChatDotRound,
   Delete,
   Edit,
+  Finished,
   Menu,
   Plus,
   Paperclip,
@@ -207,6 +215,7 @@ const listRef = ref(null)
 const originFilter = ref('chat')
 const rtMode = ref('auto')
 const currentIsRoundtable = computed(() => currentConversation.value?.origin === 'roundtable')
+const hasDiscussion = computed(() => messages.value.some((m) => m.role === 'assistant' && m.speaker))
 
 const CHAT_TABS = [
   { label: 'AI 对话', value: 'chat' },
@@ -420,6 +429,11 @@ async function send() {
 async function continueRoundtable() {
   if (!currentIsRoundtable.value || streaming.value) return
   await chat.roundtableContinue()
+}
+
+async function finishRoundtable() {
+  if (!currentIsRoundtable.value) return
+  await chat.roundtableFinish()
 }
 
 function stop() {

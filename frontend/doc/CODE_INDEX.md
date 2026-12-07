@@ -283,3 +283,15 @@ Markdown 依赖：`markdown-it`、`highlight.js`、`dompurify`；支持表格、
 | `src/router/index.js` | 新增 `/agent-roundtable` 路由，`meta.permission=ai.use` |
 
 接口：`/agent/roundtables`、`/agent/roundtable`（GET/POST/DELETE）、`/agent/roundtable/conversation`、`/agent/roundtable/stream`、`/agent/roundtable/continue/{id}`、`/agent/roundtable/resume/{id}`。
+
+---
+
+## 十四、v0.29.0 圆桌论坛增强（前端）
+
+| 文件 | 职责变化 |
+|---|---|
+| `src/views/Roundtable.vue` | 新增：接力方式(自动@/顺序)、轮数无限、单独工作区开关与路径、成员顺序 ↑/↓；成员卡片新增模型来源(个人/系统/预设/自定义)+供应商下拉+获取模型+存为预设、工具按组+单项勾选(越权禁用)；模型预设抽屉(CRUD) |
+| `src/views/Chat.vue` | 新增「结束并汇总」按钮与 `finishRoundtable`；发言人气泡保留工具调用记录折叠 |
+| `src/stores/chat.js` | 新增 `roundtableFinish`（兼容 SSE 汇总流与「已在跑」JSON 两种响应） |
+
+新增接口引用：`/agent/providers`、`/agent/models`、`/tools/mine`、`/agent/model-presets`、`/agent/model-preset`、`/agent/roundtable/finish/{id}`。
