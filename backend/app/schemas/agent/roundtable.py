@@ -27,6 +27,7 @@ class RoundtableSaveIn(BaseModel):
     enabled: bool = False
     max_rounds: int = 8
     relay: str = "mention"
+    auto_start: bool = False
     moderator_member_id: str | None = None
     workspace_enabled: bool = False
     members: list[dict] = Field(default_factory=list)

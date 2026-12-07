@@ -28,6 +28,7 @@ class _State:
     kind: str = "chat"
     mode: str = "auto"
     max_rounds: int | None = None
+    auto_start: bool = False
 
 
 _states: dict[str, _State] = {}
@@ -68,6 +69,7 @@ async def _consume(state: _State) -> None:
                 "attachment_ids": state.attachment_ids,
                 "mode": state.mode,
                 "max_rounds": state.max_rounds,
+                "auto_start": state.auto_start,
             }
         )
     else:
@@ -138,6 +140,7 @@ async def start_stream(params: dict) -> tuple[_State, bool]:
             kind=str(params.get("kind") or "chat"),
             mode=str(params.get("mode") or "auto"),
             max_rounds=params.get("max_rounds"),
+            auto_start=bool(params.get("auto_start")),
             max_buffer_bytes=max(65536, int(config.get("runtime.stream_event_buffer_bytes", 2097152))),
             retention_seconds=max(30, int(config.get("runtime.stream_retention_seconds", 600))),
             max_duration_seconds=max(60, int(config.get("runtime.stream_max_duration_seconds", 900))),

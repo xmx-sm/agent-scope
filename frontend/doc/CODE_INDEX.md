@@ -304,3 +304,11 @@ Markdown 依赖：`markdown-it`、`highlight.js`、`dompurify`；支持表格、
 | `src/views/Roundtable.vue` | 成员 `MemberForm` 新增“测试该模型”与行内结果（`testMemberModel`，`member._testing/_test`） |
 
 接口：`POST /api/agent/models/test`。
+
+### 自动开始与状态面板（v0.30）
+
+| 文件 | 变化 |
+|---|---|
+| `src/views/Roundtable.vue` | 新增 `auto_start` 开关、“配置/会话状态”分段（`rightTab`）、会话表（`loadSessions`/`openSession`/`phaseLabel`/`phaseType`），进入圆桌携带 `autostart` |
+| `src/views/Chat.vue` | `maybeAutoStart`：空会话 + `autostart=1` 时自动开跑 |
+| `src/stores/chat.js` | `roundtableStart`（`POST /agent/roundtable/start/{id}`） |

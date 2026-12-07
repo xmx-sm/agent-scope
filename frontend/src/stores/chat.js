@@ -334,6 +334,25 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  async function roundtableStart() {
+    if (streaming.value || !currentId.value) return
+    streaming.value = true
+    roundtableWaiting.value = false
+    streamText.value = ''
+    try {
+      await _streamPost(`${apiBase}/agent/roundtable/start/${currentId.value}`, {})
+      await finishStream()
+    } catch (error) {
+      if (error.name === 'AbortError') ElMessage.info('已停止')
+      else if (error.status === 409 || error.status === 429) ElMessage.warning(error.message || '圆桌正忙，请稍后')
+      else ElMessage.warning(error.message || '自动开始失败')
+    } finally {
+      streaming.value = false
+      controller = null
+      markLastDone()
+    }
+  }
+
   async function roundtableFinish() {
     if (!currentId.value) return
     try {
@@ -506,6 +525,7 @@ export const useChatStore = defineStore('chat', () => {
     send,
     roundtableSend,
     roundtableContinue,
+    roundtableStart,
     roundtableFinish,
     stop,
     reset,

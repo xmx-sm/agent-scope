@@ -7,11 +7,12 @@ import os
 import shutil
 
 from sqlalchemy import delete as sql_delete
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import ApiError
 from app.models import (
+    AgentConversation,
     AgentMessage,
     ModelPreset,
     RoundtableConfig,
@@ -77,6 +78,7 @@ async def _cfg_dict(session: AsyncSession, cfg: RoundtableConfig) -> dict:
         "enabled": cfg.enabled,
         "max_rounds": cfg.max_rounds,
         "relay": cfg.relay or "mention",
+        "auto_start": bool(cfg.auto_start),
         "moderator_member_id": cfg.moderator_member_id,
         "workspace_enabled": bool(cfg.workspace_enabled),
         "workspace_path": cfg.workspace_path or "",
@@ -171,6 +173,8 @@ async def async_save(params: dict) -> dict:
     cfg.max_rounds = 0 if raw_rounds <= 0 else max(1, min(raw_rounds, 200))
     if data.get("relay") in ("mention", "order"):
         cfg.relay = data["relay"]
+    if "auto_start" in data:
+        cfg.auto_start = bool(data["auto_start"])
     if "enabled" in data:
         cfg.enabled = bool(data["enabled"])
 
@@ -396,3 +400,51 @@ async def async_speaker_history(params: dict) -> list[dict]:
         }
         for row in rows
     ]
+
+
+async def async_sessions(params: dict) -> list[dict]:
+    """列出某圆桌的历史会话及其接力状态（phase/轮数/发言数）。"""
+    session: AsyncSession = params["session"]
+    user_id = params["user_id"]
+    convs = list(
+        (
+            await session.execute(
+                select(AgentConversation)
+                .where(
+                    AgentConversation.user_id == user_id,
+                    AgentConversation.roundtable_id == params["roundtable_id"],
+                )
+                .order_by(AgentConversation.updated_at.desc())
+                .limit(100)
+            )
+        ).scalars().all()
+    )
+    if not convs:
+        return []
+    ids = [row.id for row in convs]
+    rows = (
+        await session.execute(
+            select(
+                AgentMessage.conversation_id,
+                func.count(AgentMessage.id),
+                func.count(func.distinct(AgentMessage.speaker)).filter(AgentMessage.speaker.isnot(None)),
+            )
+            .where(AgentMessage.conversation_id.in_(ids))
+            .group_by(AgentMessage.conversation_id)
+        )
+    ).all()
+    stats = {cid: (int(total or 0), int(speakers or 0)) for cid, total, speakers in rows}
+    out = []
+    for row in convs:
+        st = _load(row.roundtable_state)
+        total, speakers = stats.get(row.id, (0, 0))
+        out.append({
+            "id": row.id,
+            "title": row.title,
+            "phase": st.get("phase") or "idle",
+            "rounds_used": int(st.get("rounds_used") or 0),
+            "messages": total,
+            "speaker_turns": speakers,
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        })
+    return out

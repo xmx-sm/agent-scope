@@ -33,6 +33,13 @@
       </aside>
 
       <section v-if="form.id || editing" class="rt-editor panel" v-loading="loading">
+        <div class="right-seg">
+          <el-radio-group v-model="rightTab" @change="switchRight">
+            <el-radio-button value="config">配置</el-radio-button>
+            <el-radio-button value="sessions">会话状态</el-radio-button>
+          </el-radio-group>
+        </div>
+        <div v-show="rightTab === 'config'">
         <el-form label-position="top">
           <div class="grid">
             <el-form-item label="名称">
@@ -46,6 +53,9 @@
                 <el-option label="自动 @ 点名" value="mention" />
                 <el-option label="按顺序接力" value="order" />
               </el-select>
+            </el-form-item>
+            <el-form-item label="自动开始（主持人发起）">
+              <el-switch v-model="form.auto_start" />
             </el-form-item>
             <el-form-item label="轮数上限">
               <div class="row-inline">
@@ -110,6 +120,37 @@
           <el-button v-if="form.id" type="danger" plain @click="remove">删除</el-button>
         </div>
         <p v-if="form.id && !form.enabled" class="hint">需先启用并保存，才能进入圆桌对话。</p>
+        </div>
+
+        <div v-show="rightTab === 'sessions'" v-loading="sessionsLoading" class="sessions-panel">
+          <div class="sessions-head">
+            <span class="hint">该圆桌的历史会话与接力进度</span>
+            <el-button size="small" @click="loadSessions">刷新</el-button>
+          </div>
+          <el-table :data="sessions" size="small" stripe>
+            <el-table-column prop="title" label="会话" min-width="160" show-overflow-tooltip />
+            <el-table-column label="状态" width="110">
+              <template #default="{ row }">
+                <el-tag size="small" :type="phaseType(row.phase)" effect="plain">{{ phaseLabel(row.phase) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="轮数" width="80">
+              <template #default="{ row }">{{ row.rounds_used }}</template>
+            </el-table-column>
+            <el-table-column label="发言" width="80">
+              <template #default="{ row }">{{ row.speaker_turns }}</template>
+            </el-table-column>
+            <el-table-column label="更新" width="170">
+              <template #default="{ row }">{{ formatTime(row.updated_at) }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="80">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="openSession(row)">打开</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-empty v-if="!sessions.length && !sessionsLoading" description="暂无会话记录" :image-size="60" />
+        </div>
       </section>
 
       <section v-else class="rt-editor panel placeholder">
@@ -137,7 +178,7 @@ import { defineComponent, h, onMounted, reactive, ref } from 'vue'
 import {
   ElAlert, ElButton, ElCheckbox, ElCollapse, ElCollapseItem, ElColorPicker, ElDivider,
   ElDrawer, ElEmpty, ElForm, ElFormItem, ElInput, ElInputNumber, ElMessage, ElMessageBox,
-  ElOption, ElRadio, ElRadioGroup, ElSelect, ElSwitch, ElTag
+  ElOption, ElRadio, ElRadioGroup, ElSelect, ElSwitch, ElTable, ElTableColumn, ElTag
 } from 'element-plus'
 import { Collection, Plus } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
@@ -322,9 +363,12 @@ const toolView = ref({ groups: [] })
 const presetDrawer = ref(false)
 const form = reactive({
   id: '', name: '圆桌论坛', description: '', enabled: false,
-  max_rounds: 8, relay: 'mention', moderator_member_id: '',
+  max_rounds: 8, relay: 'mention', auto_start: false, moderator_member_id: '',
   workspace_enabled: false, workspace_path: '', members: []
 })
+const rightTab = ref('config')
+const sessions = ref([])
+const sessionsLoading = ref(false)
 
 async function loadAux() {
   try { providers.value = await api.get('/agent/providers') } catch { /* ignore */ }
@@ -345,27 +389,40 @@ function apply(data) {
   Object.assign(form, {
     id: data.id || '', name: data.name || '圆桌论坛', description: data.description || '',
     enabled: Boolean(data.enabled), max_rounds: data.max_rounds || 8,
-    relay: data.relay || 'mention', moderator_member_id: data.moderator_member_id || '',
+    relay: data.relay || 'mention', auto_start: Boolean(data.auto_start),
+    moderator_member_id: data.moderator_member_id || '',
     workspace_enabled: Boolean(data.workspace_enabled), workspace_path: data.workspace_path || '',
     members: (data.members || []).map((item, index) => normalizeMember(item, index))
   })
   unlimited.value = Number(data.max_rounds) === 0
   openMembers.value = form.members.map((item) => item._key)
   editing.value = Boolean(form.id)
+  rightTab.value = 'config'
 }
 
 function createNew() {
   editing.value = true
   Object.assign(form, {
     id: '', name: '新圆桌', description: '', enabled: false, max_rounds: 8,
-    relay: 'mention', moderator_member_id: '', workspace_enabled: false, workspace_path: '',
+    relay: 'mention', auto_start: false, moderator_member_id: '', workspace_enabled: false, workspace_path: '',
     members: [blankMember(0), blankMember(1)]
   })
   unlimited.value = false
+  rightTab.value = 'config'
   openMembers.value = form.members.map((item) => item._key)
 }
 
 function select(item) { apply(item) }
+
+function formatTime(value) {
+  if (!value) return '-'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+}
+const PHASE_LABELS = { idle: '未开始', discuss: '讨论中', summarizing: '汇总中', done: '已结束' }
+const PHASE_TYPES = { idle: 'info', discuss: 'primary', summarizing: 'warning', done: 'success' }
+function phaseLabel(phase) { return PHASE_LABELS[phase] || phase || '未开始' }
+function phaseType(phase) { return PHASE_TYPES[phase] || 'info' }
 
 function addMember() {
   const member = blankMember(form.members.length)
@@ -480,7 +537,8 @@ async function save() {
     const data = await api.post('/agent/roundtable', {
       id: form.id || undefined, name: form.name, description: form.description,
       enabled: form.enabled, max_rounds: unlimited.value ? 0 : form.max_rounds,
-      relay: form.relay, moderator_member_id: form.moderator_member_id || null,
+      relay: form.relay, auto_start: form.auto_start,
+      moderator_member_id: form.moderator_member_id || null,
       workspace_enabled: form.workspace_enabled,
       members: form.members.map(payloadMember)
     })
@@ -491,11 +549,30 @@ async function save() {
   } catch { /* ignore */ } finally { saving.value = false }
 }
 
+async function loadSessions() {
+  if (!form.id) { sessions.value = []; return }
+  sessionsLoading.value = true
+  try { sessions.value = await api.get('/agent/roundtable/sessions', { params: { roundtable_id: form.id } }) }
+  catch { sessions.value = [] } finally { sessionsLoading.value = false }
+}
+
+function openSession(row) {
+  router.push({ path: '/chat', query: { conversation: row.id, origin: 'roundtable' } })
+}
+
+function switchRight(tab) {
+  rightTab.value = tab
+  if (tab === 'sessions') loadSessions()
+}
+
 async function enterRoundtable() {
   entering.value = true
   try {
     const conv = await api.post('/agent/roundtable/conversation', { roundtable_id: form.id })
-    router.push({ path: '/chat', query: { conversation: conv.id, origin: 'roundtable' } })
+    router.push({
+      path: '/chat',
+      query: { conversation: conv.id, origin: 'roundtable', ...(form.auto_start ? { autostart: '1' } : {}) }
+    })
   } catch { /* ignore */ } finally { entering.value = false }
 }
 
@@ -548,6 +625,9 @@ onMounted(async () => { await loadAux(); await loadList() })
 .tool-group { border: 1px solid var(--app-border); border-radius: 8px; padding: 8px 12px; }
 .tool-items { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 6px; padding-left: 8px; }
 .preset-list { display: flex; flex-direction: column; gap: 8px; }
+.right-seg { margin-bottom: 16px; }
+.sessions-panel { min-height: 160px; }
+.sessions-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .preset-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--app-border); border-radius: 8px; }
 .preset-name { font-weight: 600; font-size: 14px; }
 .preset-sub { font-size: 12px; color: var(--app-muted); }

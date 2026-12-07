@@ -294,7 +294,18 @@ async function loadConversations() {
   await chat.loadConversations(wanted ? String(wanted) : '')
   await ensureFilteredConversation()
   await chat.resumeIfNeeded()
+  await maybeAutoStart()
   scrollToBottom()
+}
+
+async function maybeAutoStart() {
+  if (String(route.query.autostart) !== '1') return
+  if (!currentIsRoundtable.value || streaming.value) return
+  if (messages.value.length) return
+  const query = { ...route.query }
+  delete query.autostart
+  router.replace({ path: route.path, query })
+  await chat.roundtableStart()
 }
 
 async function ensureFilteredConversation() {

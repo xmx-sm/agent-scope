@@ -51,6 +51,7 @@ class RoundtableConfig(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     max_rounds: Mapped[int] = mapped_column(Integer, nullable=False, default=8)  # 0 = 无限
     relay: Mapped[str] = mapped_column(String(10), nullable=False, default="mention")  # mention | order
+    auto_start: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # 进入即由主持人开场
     moderator_member_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     workspace_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     workspace_path: Mapped[str] = mapped_column(String(1000), nullable=False, default="")

@@ -8,8 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.database import get_db
 from app.core.deps import ApiError, CurrentUser, ok, require_permission
-from app.models import AgentConversation, User
+from app.models import AgentConversation, RoundtableConfig, User
 from app.schemas import (
     ModelPresetIn,
     RoundtableConversationIn,
@@ -232,4 +233,64 @@ async def model_preset_delete(
         {"session": db, "user_id": user.id, "preset_id": preset_id or None}
     )
     return ok(None, "已删除")
+
+
+@router.get("/roundtable/sessions")
+async def roundtable_sessions(
+    user: CurrentUser, roundtable_id: str = "", db: AsyncSession = Depends(get_db)
+):
+    if not roundtable_id:
+        return ok([])
+    return ok(await rt_service.async_sessions(
+        {"session": db, "user_id": user.id, "roundtable_id": roundtable_id}
+    ))
+
+
+@router.post("/roundtable/start/{conversation_id}")
+async def roundtable_start(
+    conversation_id: str,
+    user: User = Depends(require_permission("ai.use")),
+    db: AsyncSession = Depends(get_db),
+):
+    """自动开始：由主持人以圆桌议题开场并按接力方式自动推进（无需手输议题）。"""
+    if await has_stream({"conversation_id": conversation_id}):
+        raise ApiError("该圆桌正在生成中，请使用续传", code=409)
+    conv = (
+        await db.execute(
+            select(AgentConversation).where(
+                AgentConversation.id == conversation_id,
+                AgentConversation.user_id == user.id,
+                AgentConversation.origin == "roundtable",
+            )
+        )
+    ).scalar_one_or_none()
+    if conv is None:
+        raise ApiError("圆桌会话不存在", code=404)
+    cfg = await db.get(RoundtableConfig, conv.roundtable_id)
+    if cfg is None or not cfg.enabled:
+        raise ApiError("圆桌论坛未启用")
+    topic = (cfg.description or cfg.name).strip() or "自由讨论"
+    if (cfg.relay or "mention") == "order":
+        opening = f"【圆桌·自动开始】议题：{topic}。请主持人开场介绍议题与目标，随后按既定顺序接力讨论。"
+    else:
+        opening = (
+            f"【圆桌·自动开始】议题：{topic}。请主持人开场明确议题与目标，"
+            "并点名第一位成员开始讨论。"
+        )
+    state, started = await start_stream(
+        {
+            "user_id": user.id,
+            "conversation_id": conversation_id,
+            "content": opening,
+            "attachment_ids": [],
+            "kind": "roundtable",
+            "mode": "auto",
+            "auto_start": True,
+        }
+    )
+    if not started:
+        raise ApiError("该圆桌正在生成中，请使用断线续传", code=409)
+    return StreamingResponse(
+        stream_state({"state": state}), media_type="text/event-stream", headers=SSE_HEADERS
+    )
 

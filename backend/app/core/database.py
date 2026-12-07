@@ -156,6 +156,7 @@ async def init_db() -> None:
             )
             for column, ddl in (
                 ("relay", "VARCHAR(10) NOT NULL DEFAULT 'mention'"),
+                ("auto_start", "BOOLEAN NOT NULL DEFAULT FALSE"),
                 ("workspace_enabled", "BOOLEAN NOT NULL DEFAULT FALSE"),
                 ("workspace_path", "VARCHAR(1000) NOT NULL DEFAULT ''"),
             ):

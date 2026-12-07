@@ -223,13 +223,16 @@ async def async_stream_roundtable(params: dict) -> AsyncGenerator[str, None]:
         override_rounds = max_rounds_override if max_rounds_override is not None else None
         max_rounds = int(override_rounds if override_rounds is not None else (cfg.max_rounds or 0))
 
+        auto = bool(params.get("auto_start"))
+        opener = (by_id.get(cfg.moderator_member_id) if cfg.moderator_member_id else None) or members[0]
         state = _load(conv.roundtable_state)
         if not state.get("phase"):
             state = {
                 "phase": "discuss", "topic": content, "topic_saved": False,
-                "pending": ([{"name": members[0].name, "focus": ""}] if relay == "mention" else []),
+                "pending": ([{"name": opener.name, "focus": ""}] if relay == "mention" else []),
                 "rounds_used": 0, "counts": {}, "mode": mode, "relay": relay,
-                "order_cursor": 0, "summarized": False,
+                "order_cursor": (members.index(opener) if (relay == "order" and auto) else 0),
+                "auto_start": auto, "summarized": False,
             }
             conv.roundtable_state = json.dumps(state, ensure_ascii=False)
             await session.commit()
