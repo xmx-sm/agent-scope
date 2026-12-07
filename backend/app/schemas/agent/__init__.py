@@ -26,6 +26,11 @@ from app.schemas.agent.resources import (
     SubagentSaveIn,
     ToggleIn,
 )
+from app.schemas.agent.roundtable import (
+    RoundtableConversationIn,
+    RoundtableSaveIn,
+    RoundtableStreamIn,
+)
 
 __all__ = [
     "ChatStreamIn",
@@ -48,6 +53,9 @@ __all__ = [
     "ToggleIn",
     "SuperAgentSaveIn",
     "SuperConversationIn",
+    "RoundtableSaveIn",
+    "RoundtableConversationIn",
+    "RoundtableStreamIn",
     "A2APeerIn",
     "A2AInvokeIn",
     "A2AInboundIn",

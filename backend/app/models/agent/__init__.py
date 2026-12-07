@@ -23,6 +23,7 @@ from app.models.agent.knowledge import (
     VectorLog,
 )
 from app.models.agent.resources import UserMcp, UserSkill, UserSubagent
+from app.models.agent.roundtable import RoundtableConfig, RoundtableMember
 
 __all__ = [
     "AgentConversation",
@@ -40,6 +41,8 @@ __all__ = [
     "VectorLibraryShare",
     "SuperAgentConfig",
     "SuperAgentMember",
+    "RoundtableConfig",
+    "RoundtableMember",
     "A2APeer",
     "A2AInvocation",
     "A2ASessionMap",

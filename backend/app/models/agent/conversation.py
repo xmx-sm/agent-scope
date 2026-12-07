@@ -21,6 +21,8 @@ class AgentConversation(Base):
     super_agent_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     super_agent_member_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     parent_conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    roundtable_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    roundtable_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
@@ -36,6 +38,8 @@ class AgentMessage(Base):
         nullable=False, index=True,
     )
     role: Mapped[str] = mapped_column(String(20), nullable=False)
+    speaker: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    speaker_member_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     content: Mapped[str] = mapped_column(Text, nullable=False, default="")
     reasoning: Mapped[str] = mapped_column(Text, nullable=False, default="")
     tool_events: Mapped[str] = mapped_column(Text, nullable=False, default="[]")

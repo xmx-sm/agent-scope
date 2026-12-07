@@ -37,6 +37,8 @@ async def async_list_conversations(params: dict) -> list[dict]:
         stmt = stmt.where(AgentConversation.origin == origin)
     if params.get("super_agent_id"):
         stmt = stmt.where(AgentConversation.super_agent_id == params["super_agent_id"])
+    if params.get("roundtable_id"):
+        stmt = stmt.where(AgentConversation.roundtable_id == params["roundtable_id"])
     if params.get("parent_conversation_id"):
         stmt = stmt.where(
             AgentConversation.parent_conversation_id == params["parent_conversation_id"]
@@ -57,6 +59,7 @@ async def async_list_conversations(params: dict) -> list[dict]:
             "super_agent_id": row.super_agent_id,
             "super_agent_member_id": row.super_agent_member_id,
             "parent_conversation_id": row.parent_conversation_id,
+            "roundtable_id": row.roundtable_id,
             "created_at": row.created_at.isoformat() if row.created_at else None,
             "updated_at": row.updated_at.isoformat() if row.updated_at else None,
         }
@@ -77,6 +80,7 @@ async def async_create_conversation(params: dict) -> dict:
         super_agent_id=params.get("super_agent_id"),
         super_agent_member_id=params.get("super_agent_member_id"),
         parent_conversation_id=params.get("parent_conversation_id"),
+        roundtable_id=params.get("roundtable_id"),
     )
     session.add(row)
     await session.commit()
@@ -133,6 +137,8 @@ async def async_list_messages(params: dict) -> list[dict]:
         {
             "id": row.id,
             "role": row.role,
+            "speaker": row.speaker,
+            "speaker_member_id": row.speaker_member_id,
             "content": row.content,
             "reasoning": row.reasoning,
             "tool_events": row.tool_events,
@@ -160,6 +166,8 @@ async def async_save_message(params: dict) -> AgentMessage:
     row = AgentMessage(
         conversation_id=params["conversation_id"],
         role=params["role"],
+        speaker=params.get("speaker"),
+        speaker_member_id=params.get("speaker_member_id"),
         content=params.get("content") or "",
         reasoning=params.get("reasoning") or "",
         tool_events=params.get("tool_events") or "[]",

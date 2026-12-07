@@ -13,10 +13,11 @@ from app.routers.agent import (
     memory,
     public_a2a,
     resources,
+    roundtable,
 )
 
 router = APIRouter(prefix="/agent", tags=["Agent 对话"])
-for module in (config, chat, knowledge, resources, collaboration, automation, media, memory):
+for module in (config, chat, knowledge, resources, collaboration, roundtable, automation, media, memory):
     router.include_router(module.router)
 
 admin_router = APIRouter(prefix="/admin/agent", tags=["Agent 管理"])

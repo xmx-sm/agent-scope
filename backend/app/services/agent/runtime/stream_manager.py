@@ -25,6 +25,9 @@ class _State:
     max_buffer_bytes: int = 2 * 1024 * 1024
     retention_seconds: int = 600
     max_duration_seconds: int = 900
+    kind: str = "chat"
+    mode: str = "auto"
+    max_rounds: int | None = None
 
 
 _states: dict[str, _State] = {}
@@ -54,15 +57,34 @@ def _append_event(state: _State, event: str, terminal: bool = False) -> bool:
 
 async def _consume(state: _State) -> None:
     """消费生成器并写入有界事件缓冲。"""
-    async for event in async_stream_chat(
-        {
-            "user_id": state.user_id,
-            "conversation_id": state.conversation_id,
-            "content": state.content,
-            "attachment_ids": state.attachment_ids,
-        }
-    ):
-        terminal = "event: done" in event or "event: error" in event
+    if state.kind == "roundtable":
+        from app.services.agent.collaboration.roundtable_flow import async_stream_roundtable
+
+        generator = async_stream_roundtable(
+            {
+                "user_id": state.user_id,
+                "conversation_id": state.conversation_id,
+                "content": state.content,
+                "attachment_ids": state.attachment_ids,
+                "mode": state.mode,
+                "max_rounds": state.max_rounds,
+            }
+        )
+    else:
+        generator = async_stream_chat(
+            {
+                "user_id": state.user_id,
+                "conversation_id": state.conversation_id,
+                "content": state.content,
+                "attachment_ids": state.attachment_ids,
+            }
+        )
+    async for event in generator:
+        terminal = (
+            "event: done" in event
+            or "event: error" in event
+            or "event: roundtable_done" in event
+        )
         if not _append_event(state, event, terminal=terminal):
             return
 
@@ -113,6 +135,9 @@ async def start_stream(params: dict) -> tuple[_State, bool]:
             user_id=user_id,
             content=content,
             attachment_ids=attachment_ids or [],
+            kind=str(params.get("kind") or "chat"),
+            mode=str(params.get("mode") or "auto"),
+            max_rounds=params.get("max_rounds"),
             max_buffer_bytes=max(65536, int(config.get("runtime.stream_event_buffer_bytes", 2097152))),
             retention_seconds=max(30, int(config.get("runtime.stream_retention_seconds", 600))),
             max_duration_seconds=max(60, int(config.get("runtime.stream_max_duration_seconds", 900))),

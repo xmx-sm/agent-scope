@@ -123,10 +123,22 @@ async def init_db() -> None:
                 ("super_agent_id", "VARCHAR(36)"),
                 ("super_agent_member_id", "VARCHAR(36)"),
                 ("parent_conversation_id", "VARCHAR(36)"),
+                ("roundtable_id", "VARCHAR(36)"),
+                ("roundtable_state", "TEXT NOT NULL DEFAULT '{}'"),
             ):
                 await conn.execute(
                     text(
                         f"ALTER TABLE agent_conversations ADD COLUMN IF NOT EXISTS "
+                        f"{column} {ddl}"
+                    )
+                )
+            for column, ddl in (
+                ("speaker", "VARCHAR(100)"),
+                ("speaker_member_id", "VARCHAR(36)"),
+            ):
+                await conn.execute(
+                    text(
+                        f"ALTER TABLE agent_messages ADD COLUMN IF NOT EXISTS "
                         f"{column} {ddl}"
                     )
                 )

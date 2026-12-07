@@ -94,6 +94,12 @@ const routes = [
         meta: { title: 'A2A 协作', permission: 'ai.use' }
       },
       {
+        path: 'agent-roundtable',
+        name: 'AgentRoundtable',
+        component: () => import('../views/Roundtable.vue'),
+        meta: { title: '圆桌论坛', permission: 'ai.use' }
+      },
+      {
         path: 'tool-approvals',
         name: 'ToolApprovals',
         component: () => import('../views/ToolApprovals.vue'),

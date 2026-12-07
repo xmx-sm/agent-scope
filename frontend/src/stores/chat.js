@@ -23,10 +23,12 @@ export const useChatStore = defineStore('chat', () => {
   const stats = ref(null)
   const streaming = ref(false)
   const streamText = ref('')
+  const roundtableWaiting = ref(false)
 
   const currentConversation = computed(() =>
     conversations.value.find((item) => item.id === currentId.value)
   )
+  const isRoundtable = computed(() => currentConversation.value?.origin === 'roundtable')
 
   let controller = null
   let suppressResumeError = false
@@ -66,7 +68,31 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   function handleEvent(event, data) {
-    if (event === 'text_delta') appendDelta(data.text || '')
+    if (event === 'round_start') {
+      markLastDone()
+      streamText.value = ''
+      messages.value.push({
+        id: data.message_id || `rt-${Date.now()}`,
+        role: 'assistant',
+        speaker: data.speaker,
+        speaker_member_id: data.speaker_member_id,
+        speaker_color: data.color || '',
+        content: '',
+        reasoning: '',
+        tool_events: '[]',
+        round: data.round,
+        summary: Boolean(data.summary),
+        streaming: true
+      })
+    } else if (event === 'round_end') {
+      markLastDone()
+    } else if (event === 'round_wait') {
+      markLastDone()
+      roundtableWaiting.value = true
+    } else if (event === 'roundtable_done') {
+      markLastDone()
+      roundtableWaiting.value = false
+    } else if (event === 'text_delta') appendDelta(data.text || '')
     else if (event === 'reasoning_delta') {
       const last = messages.value[messages.value.length - 1]
       if (last && last.role === 'assistant' && last.streaming) {
@@ -142,13 +168,17 @@ export const useChatStore = defineStore('chat', () => {
     await refreshConversations()
   }
 
+  function resumeEndpoint() {
+    return isRoundtable.value
+      ? `${apiBase}/agent/roundtable/resume/${currentId.value}`
+      : `${apiBase}/agent/chat/resume/${currentId.value}`
+  }
+
   async function runResume({ silentNoTask = false } = {}) {
     suppressResumeError = silentNoTask
     resumeNoTask = false
     try {
-      const response = await fetch(`${apiBase}/agent/chat/resume/${currentId.value}`, {
-        headers: authHeaders()
-      })
+      const response = await fetch(resumeEndpoint(), { headers: authHeaders() })
       if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`)
       await readStream(response)
       if (resumeNoTask) return false
@@ -227,6 +257,76 @@ export const useChatStore = defineStore('chat', () => {
           ElMessage.error(resumeError.message || '续传失败，请刷新页面查看已生成内容')
         }
       }
+    } finally {
+      streaming.value = false
+      controller = null
+      markLastDone()
+    }
+  }
+
+  async function _streamPost(url, body) {
+    controller = new AbortController()
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body || {}),
+      signal: controller.signal
+    })
+    if (!response.ok || !response.body) {
+      let message = `HTTP ${response.status}`
+      try {
+        const payload = await response.json()
+        message = payload.msg || message
+      } catch {
+        /* 非 JSON 错误保留状态码 */
+      }
+      const error = new Error(message)
+      error.status = response.status
+      throw error
+    }
+    await readStream(response)
+  }
+
+  async function roundtableSend({ text, mode = 'auto', attachmentIds = [], attachments = [] }) {
+    if (streaming.value || !currentId.value) return
+    streaming.value = true
+    roundtableWaiting.value = false
+    streamText.value = ''
+    messages.value.push({
+      id: `user-${Date.now()}`, role: 'user', content: text,
+      reasoning: '', tool_events: '[]', attachments
+    })
+    try {
+      await _streamPost(`${apiBase}/agent/roundtable/stream`, {
+        conversation_id: currentId.value, content: text, attachment_ids: attachmentIds, mode
+      })
+      await finishStream()
+    } catch (error) {
+      if (error.name === 'AbortError') ElMessage.info('已停止接力')
+      else if (error.status === 409 || error.status === 429) ElMessage.warning(error.message || '圆桌正忙，请稍后')
+      else {
+        ElMessage.warning('连接中断，正在尝试续传…')
+        try { await runResume(); ElMessage.success('已续传') } catch { ElMessage.error('续传失败，请刷新查看') }
+      }
+    } finally {
+      streaming.value = false
+      controller = null
+      markLastDone()
+    }
+  }
+
+  async function roundtableContinue() {
+    if (streaming.value || !currentId.value) return
+    streaming.value = true
+    roundtableWaiting.value = false
+    streamText.value = ''
+    try {
+      await _streamPost(`${apiBase}/agent/roundtable/continue/${currentId.value}`, {})
+      await finishStream()
+    } catch (error) {
+      if (error.name === 'AbortError') ElMessage.info('已停止')
+      else if (error.status === 409 || error.status === 429) ElMessage.warning(error.message || '圆桌正忙，请稍后')
+      else ElMessage.warning(error.message || '继续失败')
     } finally {
       streaming.value = false
       controller = null
@@ -350,6 +450,7 @@ export const useChatStore = defineStore('chat', () => {
     controller = null
     streamText.value = ''
     streaming.value = false
+    roundtableWaiting.value = false
     messages.value = []
     conversations.value = []
     currentId.value = ''
@@ -363,9 +464,13 @@ export const useChatStore = defineStore('chat', () => {
     stats,
     streaming,
     streamText,
+    roundtableWaiting,
     currentConversation,
+    isRoundtable,
     toolList,
     send,
+    roundtableSend,
+    roundtableContinue,
     stop,
     reset,
     loadStats,

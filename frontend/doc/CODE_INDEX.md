@@ -270,3 +270,16 @@ AgentConfig → GET /admin/configs?domain=agent
 Markdown 依赖：`markdown-it`、`highlight.js`、`dompurify`；支持表格、列表、引用、链接、行内代码和代码块高亮。
 
 路由：`/chat`，权限 `ai.use`。
+
+---
+
+## 十三、v0.28.0 圆桌论坛（前端）
+
+| 文件 | 职责 |
+|---|---|
+| `src/views/Roundtable.vue` | 圆桌配置页：多圆桌列表、成员（名称/角色/提示词/颜色/模型覆盖/启停）、最大轮数、主持人选择、进入圆桌 |
+| `src/views/Chat.vue` | 新增「圆桌论坛」Tab、发言人气泡彩色标签与汇总标记、自动/分步切换、开桌/继续接力按钮 |
+| `src/stores/chat.js` | 处理 `round_start/round_end/round_wait/roundtable_done`；消息附 `speaker`；新增 `roundtableSend`/`roundtableContinue`，`resume` 按会话来源切端点 |
+| `src/router/index.js` | 新增 `/agent-roundtable` 路由，`meta.permission=ai.use` |
+
+接口：`/agent/roundtables`、`/agent/roundtable`（GET/POST/DELETE）、`/agent/roundtable/conversation`、`/agent/roundtable/stream`、`/agent/roundtable/continue/{id}`、`/agent/roundtable/resume/{id}`。

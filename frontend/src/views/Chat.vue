@@ -58,6 +58,14 @@
         </div>
         <div v-for="msg in messages" :key="msg.id" class="message" :class="msg.role">
           <div class="bubble">
+            <div v-if="msg.role === 'assistant' && msg.speaker" class="msg-speaker">
+              <span
+                class="speaker-dot"
+                :style="{ background: msg.speaker_color || 'var(--app-primary)' }"
+              ></span>
+              <span class="speaker-name">{{ msg.speaker }}</span>
+              <el-tag v-if="msg.summary" size="small" type="warning" effect="plain">成果汇总</el-tag>
+            </div>
             <div v-if="msg.reasoning" class="reasoning">
               <el-collapse>
                 <el-collapse-item title="思考过程" name="r">
@@ -118,19 +126,37 @@
       <div class="composer">
         <input ref="fileInput" type="file" multiple hidden @change="onFiles" />
         <el-button :icon="Paperclip" circle :loading="uploading" @click="fileInput.click()" />
+        <div v-if="currentIsRoundtable" class="rt-mode">
+          <el-select v-model="rtMode" size="small" :disabled="streaming" style="width: 104px">
+            <el-option label="自动接力" value="auto" />
+            <el-option label="分步推进" value="step" />
+          </el-select>
+        </div>
         <el-input
           v-model="input"
           type="textarea"
           :rows="2"
           resize="none"
-          placeholder="输入消息，Enter 发送，Shift+Enter 换行"
+          :placeholder="currentIsRoundtable
+            ? '输入圆桌议题，Enter 开桌；多位成员将相互 @ 接力，最后由主持人汇总'
+            : '输入消息，Enter 发送，Shift+Enter 换行'"
           :disabled="streaming"
           @keydown.enter.exact.prevent="send"
         />
+        <el-button
+          v-if="currentIsRoundtable && roundtableWaiting && !streaming"
+          type="success"
+          :icon="Promotion"
+          @click="continueRoundtable"
+        >继续接力</el-button>
         <el-button v-if="streaming" type="danger" :icon="VideoPause" @click="stop">停止</el-button>
-        <el-button v-else type="primary" :icon="Promotion" :disabled="!input.trim()" @click="send">
-          发送
-        </el-button>
+        <el-button
+          v-else
+          type="primary"
+          :icon="Promotion"
+          :disabled="!input.trim()"
+          @click="send"
+        >{{ currentIsRoundtable ? '开桌' : '发送' }}</el-button>
       </div>
     </section>
   </div>
@@ -167,7 +193,8 @@ const {
   stats,
   streaming,
   streamText,
-  currentConversation
+  currentConversation,
+  roundtableWaiting
 } = storeToRefs(chat)
 
 const speakingId = ref('')
@@ -178,11 +205,14 @@ const uploading = ref(false)
 const pendingAttachments = ref([])
 const listRef = ref(null)
 const originFilter = ref('chat')
+const rtMode = ref('auto')
+const currentIsRoundtable = computed(() => currentConversation.value?.origin === 'roundtable')
 
 const CHAT_TABS = [
   { label: 'AI 对话', value: 'chat' },
   { label: 'A2A 对话', value: 'a2a' },
   { label: '超级智能体', value: 'super' },
+  { label: '圆桌论坛', value: 'roundtable' },
   { label: '定时任务', value: 'cron' }
 ]
 
@@ -190,6 +220,7 @@ const ORIGIN_LABELS = {
   super_main: '超级·主',
   super_sub: '超级·子',
   a2a: 'A2A',
+  roundtable: '圆桌',
   cron: '定时',
   branch: '分支'
 }
@@ -197,7 +228,7 @@ const ORIGIN_LABELS = {
 function normalizeOriginFilter(value) {
   const text = String(value || 'chat')
   if (text === 'all' || text === 'branch') return 'chat'
-  return ['chat', 'a2a', 'super', 'cron'].includes(text) ? text : 'chat'
+  return ['chat', 'a2a', 'super', 'roundtable', 'cron'].includes(text) ? text : 'chat'
 }
 
 function originLabel(conv) {
@@ -291,6 +322,10 @@ async function selectConversation(conv) {
 }
 
 async function newConversation() {
+  if (originFilter.value === 'roundtable') {
+    router.push('/agent-roundtable')
+    return
+  }
   try {
     await chat.newConversation()
     originFilter.value = 'chat'
@@ -349,6 +384,19 @@ function removePending(id) {
 async function send() {
   const text = input.value.trim()
   if (!text || streaming.value) return
+  if (currentIsRoundtable.value) {
+    const attachments = [...pendingAttachments.value]
+    input.value = ''
+    pendingAttachments.value = []
+    scrollToBottom()
+    await chat.roundtableSend({
+      text,
+      mode: rtMode.value,
+      attachmentIds: attachments.map((file) => file.id),
+      attachments
+    })
+    return
+  }
   if (!currentId.value) {
     try {
       await chat.newConversation()
@@ -367,6 +415,11 @@ async function send() {
     attachmentIds: attachments.map((file) => file.id),
     attachments
   })
+}
+
+async function continueRoundtable() {
+  if (!currentIsRoundtable.value || streaming.value) return
+  await chat.roundtableContinue()
 }
 
 function stop() {
@@ -760,4 +813,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .msg-actions { margin-top: 4px; }
+.msg-speaker { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.speaker-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.speaker-name { font-size: 12px; font-weight: 600; color: var(--app-muted); }
+.rt-mode { flex: none; }
+.message.assistant .bubble { border-left: 3px solid var(--app-primary); }
 </style>

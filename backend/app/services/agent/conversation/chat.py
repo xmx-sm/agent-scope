@@ -96,11 +96,18 @@ async def _history_text(session, conversation_id: str, limit: int = 20) -> str:
         )
     ).scalars().all()
     rows = list(reversed(rows))
-    return "\n".join(
-        f"{'用户' if row.role == 'user' else '助手'}：{row.content[:1200]}"
-        for row in rows
-        if row.content
-    )
+    lines = []
+    for row in rows:
+        if not row.content:
+            continue
+        if row.role == "user":
+            label = "用户"
+        elif row.speaker:
+            label = row.speaker
+        else:
+            label = "助手"
+        lines.append(f"{label}：{row.content[:1600]}")
+    return "\n".join(lines)
 
 
 async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
@@ -112,6 +119,11 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
     super_depth = int(params.get("super_depth") or 0)
     tools_enabled = bool(params.get("tools_enabled", True))
     source = str(params.get("source") or "web")
+    member_override = params.get("member_override")
+    extra_tool_groups = params.get("extra_tool_groups") or []
+    speaker = params.get("speaker")
+    speaker_member_id = params.get("speaker_member_id")
+    save_user_message = bool(params.get("save_user_message", True))
     from agentscope.message import Base64Source, DataBlock, TextBlock, UserMsg
     from agentscope.event import (
         ModelCallEndEvent,
@@ -136,9 +148,11 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
         if conv is None or conv.user_id != user_id:
             yield _sse("error", {"error": "会话不存在"})
             return
+        if params.get("require_roundtable") and conv.origin != "roundtable":
+            yield _sse("error", {"error": "会话不是圆桌会话"})
+            return
         super_ctx = None
-        member_override = None
-        if conv.super_agent_member_id and conv.super_agent_id:
+        if member_override is None and conv.super_agent_member_id and conv.super_agent_id:
             from app.services.agent.collaboration.super_agent import async_resolve_member
 
             resolved = await async_resolve_member(
@@ -193,15 +207,16 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
                 ),
             }
         )
-        await async_save_message(
-            {
-                "session": session,
-                "conversation_id": conversation_id,
-                "role": "user",
-                "content": content,
-                "attachments": json.dumps(meta, ensure_ascii=False),
-            }
-        )
+        if save_user_message:
+            await async_save_message(
+                {
+                    "session": session,
+                    "conversation_id": conversation_id,
+                    "role": "user",
+                    "content": content,
+                    "attachments": json.dumps(meta, ensure_ascii=False),
+                }
+            )
         knowledge_text = ""
         try:
             llm, user_prompt, memory_enabled = await _load_llm(
@@ -254,6 +269,8 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
                 from agentscope.tool import Toolkit
 
                 toolkit = Toolkit(tools=[], tool_groups=[])
+            if extra_tool_groups:
+                toolkit.tool_groups.extend(extra_tool_groups)
             subagent_specs = (
                 await async_subagent_specs({"session": session, "user": user})
                 if tools_enabled else []
@@ -445,6 +462,8 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
                 "content": final_text,
                 "reasoning": "".join(reasoning_parts),
                 "tool_events": json.dumps(tool_events, ensure_ascii=False),
+                "speaker": speaker,
+                "speaker_member_id": speaker_member_id,
                 "input_tokens": usage["input_tokens"],
                 "output_tokens": usage["output_tokens"],
                 "cache_input_tokens": usage["cache_input_tokens"],
