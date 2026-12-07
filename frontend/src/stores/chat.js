@@ -33,6 +33,8 @@ export const useChatStore = defineStore('chat', () => {
   let controller = null
   let suppressResumeError = false
   let resumeNoTask = false
+  let activeConvId = ''   // 正在被前端读取的会话
+  let switchingAway = false  // 切换导致的主动中断：不提示“已停止”、不改新会话
 
   function toolList(msg) {
     try {
@@ -177,6 +179,7 @@ export const useChatStore = defineStore('chat', () => {
   async function runResume({ silentNoTask = false } = {}) {
     suppressResumeError = silentNoTask
     resumeNoTask = false
+    activeConvId = currentId.value
     try {
       const response = await fetch(resumeEndpoint(), { headers: authHeaders() })
       if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`)
@@ -191,6 +194,8 @@ export const useChatStore = defineStore('chat', () => {
 
   async function send({ text, attachmentIds = [], attachments = [] }) {
     if (streaming.value || !currentId.value) return
+    const myId = currentId.value
+    activeConvId = myId
     streaming.value = true
     streamText.value = ''
     messages.value.push({
@@ -237,7 +242,9 @@ export const useChatStore = defineStore('chat', () => {
       await readStream(response)
       await finishStream()
     } catch (error) {
-      if (error.name === 'AbortError') {
+      if (switchingAway || currentId.value !== myId) {
+        // 用户已切换到其它会话：后台仍在生成，不打断、不提示、不改新会话
+      } else if (error.name === 'AbortError') {
         ElMessage.info('已停止生成')
       } else if (error.status === 429 || error.status === 409) {
         ElMessage.warning(error.message || '当前对话繁忙，请稍后重试')
@@ -258,9 +265,11 @@ export const useChatStore = defineStore('chat', () => {
         }
       }
     } finally {
-      streaming.value = false
-      controller = null
-      markLastDone()
+      if (activeConvId === myId) {
+        streaming.value = false
+        controller = null
+        markLastDone()
+      }
     }
   }
 
@@ -289,6 +298,8 @@ export const useChatStore = defineStore('chat', () => {
 
   async function roundtableSend({ text, mode = 'auto', attachmentIds = [], attachments = [] }) {
     if (streaming.value || !currentId.value) return
+    const myId = currentId.value
+    activeConvId = myId
     streaming.value = true
     roundtableWaiting.value = false
     streamText.value = ''
@@ -302,21 +313,27 @@ export const useChatStore = defineStore('chat', () => {
       })
       await finishStream()
     } catch (error) {
-      if (error.name === 'AbortError') ElMessage.info('已停止接力')
+      if (switchingAway || currentId.value !== myId) {
+        /* 已切换到其它会话：后台仍在接力，静默 */
+      } else if (error.name === 'AbortError') ElMessage.info('已停止接力')
       else if (error.status === 409 || error.status === 429) ElMessage.warning(error.message || '圆桌正忙，请稍后')
       else {
         ElMessage.warning('连接中断，正在尝试续传…')
         try { await runResume(); ElMessage.success('已续传') } catch { ElMessage.error('续传失败，请刷新查看') }
       }
     } finally {
-      streaming.value = false
-      controller = null
-      markLastDone()
+      if (activeConvId === myId) {
+        streaming.value = false
+        controller = null
+        markLastDone()
+      }
     }
   }
 
   async function roundtableContinue() {
     if (streaming.value || !currentId.value) return
+    const myId = currentId.value
+    activeConvId = myId
     streaming.value = true
     roundtableWaiting.value = false
     streamText.value = ''
@@ -324,18 +341,24 @@ export const useChatStore = defineStore('chat', () => {
       await _streamPost(`${apiBase}/agent/roundtable/continue/${currentId.value}`, {})
       await finishStream()
     } catch (error) {
-      if (error.name === 'AbortError') ElMessage.info('已停止')
+      if (switchingAway || currentId.value !== myId) {
+        /* 已切换：静默 */
+      } else if (error.name === 'AbortError') ElMessage.info('已停止')
       else if (error.status === 409 || error.status === 429) ElMessage.warning(error.message || '圆桌正忙，请稍后')
       else ElMessage.warning(error.message || '继续失败')
     } finally {
-      streaming.value = false
-      controller = null
-      markLastDone()
+      if (activeConvId === myId) {
+        streaming.value = false
+        controller = null
+        markLastDone()
+      }
     }
   }
 
   async function roundtableStart() {
     if (streaming.value || !currentId.value) return
+    const myId = currentId.value
+    activeConvId = myId
     streaming.value = true
     roundtableWaiting.value = false
     streamText.value = ''
@@ -343,13 +366,17 @@ export const useChatStore = defineStore('chat', () => {
       await _streamPost(`${apiBase}/agent/roundtable/start/${currentId.value}`, {})
       await finishStream()
     } catch (error) {
-      if (error.name === 'AbortError') ElMessage.info('已停止')
+      if (switchingAway || currentId.value !== myId) {
+        /* 已切换：静默 */
+      } else if (error.name === 'AbortError') ElMessage.info('已停止')
       else if (error.status === 409 || error.status === 429) ElMessage.warning(error.message || '圆桌正忙，请稍后')
       else ElMessage.warning(error.message || '自动开始失败')
     } finally {
-      streaming.value = false
-      controller = null
-      markLastDone()
+      if (activeConvId === myId) {
+        streaming.value = false
+        controller = null
+        markLastDone()
+      }
     }
   }
 
@@ -449,10 +476,25 @@ export const useChatStore = defineStore('chat', () => {
     if (target) await selectConversation(target.id)
   }
 
-  async function selectConversation(id) {
-    if (streaming.value && id !== currentId.value) {
-      throw new Error('正在生成，请先停止或等待完成')
+  function detachActive() {
+    // 分离当前客户端读取：后台生成任务不受影响，继续跑并落库
+    if (controller) {
+      const c = controller
+      controller = null
+      activeConvId = ''
+      try { c.abort() } catch { /* ignore */ }
     }
+    streaming.value = false
+    streamText.value = ''
+    roundtableWaiting.value = false
+  }
+
+  async function selectConversation(id) {
+    if (id === currentId.value) {
+      await resumeIfNeeded()
+      return
+    }
+    detachActive()
     currentId.value = id
     try {
       messages.value = await api.get(`/agent/conversations/${id}/messages`, {
@@ -461,22 +503,23 @@ export const useChatStore = defineStore('chat', () => {
     } catch {
       /* ignore */
     }
+    // 若目标会话仍在后台生成，自动续看
+    await resumeIfNeeded()
   }
 
   async function newConversation() {
-    if (streaming.value) throw new Error('正在生成，请先停止或等待完成')
+    if (streaming.value) detachActive()
     const conv = await api.post('/agent/conversations', { title: '新会话' })
     conversations.value.unshift(conv)
     currentId.value = conv.id
+    activeConvId = ''
     messages.value = []
     streamText.value = ''
     return conv
   }
 
   async function removeConversation(id) {
-    if (streaming.value && id === currentId.value) {
-      throw new Error('正在生成，请先停止或等待完成')
-    }
+    if (streaming.value && id === currentId.value) detachActive()
     await api.delete(`/agent/conversations/${id}`)
     conversations.value = conversations.value.filter((item) => item.id !== id)
     if (currentId.value === id) {
