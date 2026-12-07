@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import AsyncGenerator
 
 from app.core.database import AsyncSessionLocal
@@ -14,6 +15,22 @@ from app.services.agent.collaboration.roundtable import (
 )
 
 MAX_SAME_SPEAKER = 3
+_NAME_TOKEN = re.compile(r"[@＠]\s*([^\s,，。.、;；:：!！?？()（）【】\[\]]+)")
+
+
+def _extract_mentions(text: str, roster_names: list[str], exclude: str) -> list[dict]:
+    """工具调用失败时的兜底：从发言正文里按 @成员名 识别点名对象。"""
+    if not text:
+        return []
+    found: list[dict] = []
+    seen: set[str] = set()
+    for match in _NAME_TOKEN.finditer(text):
+        token = match.group(1).strip()
+        hit = next((n for n in roster_names if n and (n == token or n in token or token in n)), None)
+        if hit and hit != exclude and hit not in seen:
+            seen.add(hit)
+            found.append({"name": hit, "focus": ""})
+    return found
 
 
 def _sse(event: str, data: dict) -> str:
@@ -80,8 +97,9 @@ def _round_directive(member_name: str, focus: str) -> str:
     if focus:
         head += f"上一位希望你重点回应：{focus}"
     tail = (
-        "发言结尾判断是否需他人接棒：需要则调用 mention_agent(name, focus) 点名一位名单内成员，"
-        f"不需要则不要点名；不要点名你自己「{member_name}」。"
+        "发言结尾判断是否需他人接棒：需要时既调用 mention_agent(name, focus) 点名一位名单内成员，"
+        f"也在正文里用 @成员名 明确写出你要点名的对象（万一工具调用解析失败，系统会按正文 @ 识别）；"
+        f"不需要接棒则不要点名；不要点名你自己「{member_name}」。"
     )
     return f"{head} 请承接上文、推进议题，避免重复已说过的内容（同一成员整场最多发言 {MAX_SAME_SPEAKER} 次）。{tail}"
 
@@ -242,6 +260,7 @@ async def async_stream_roundtable(params: dict) -> AsyncGenerator[str, None]:
             mode = state.get("mode") or mode
         topic = state.get("topic") or content
 
+    error_streak = 0
     while True:
         async with AsyncSessionLocal() as session:
             conv = await session.get(AgentConversation, conversation_id)
@@ -349,6 +368,8 @@ async def async_stream_roundtable(params: dict) -> AsyncGenerator[str, None]:
             "relay": relay, "summary": False,
         })
         mentions: list[dict] = []
+        final_text = ""
+        turn_error_msg = ""
         async for kind, payload in _run_speaker_turn(
             user_id=user_id, conversation_id=conversation_id, content=turn_content,
             attachment_ids=attachment_ids if first_round else [], member_cfg=member_cfg,
@@ -359,12 +380,34 @@ async def async_stream_roundtable(params: dict) -> AsyncGenerator[str, None]:
             workspace=rt_ctx.get("workspace") or "", inject_mention=inject_mention,
         ):
             if kind == "abort":
-                yield payload
-                return
+                try:
+                    turn_error_msg = json.loads(payload.split("data:", 1)[1].strip()).get("error", "")
+                except (ValueError, TypeError, IndexError):
+                    turn_error_msg = "发言失败"
+                break
             if kind == "final":
                 mentions = payload["mentions"]
+                final_text = payload.get("final", "") or ""
             elif kind == "frame":
                 yield payload
+
+        if turn_error_msg:
+            # 单个成员本轮失败：内联提示后继续，不打断整场
+            yield _sse("text_delta", {
+                "text": f"（{name} 本轮发言失败：{turn_error_msg}）",
+                "speaker": name, "speaker_member_id": member.id, "round": rnd,
+            })
+            error_streak += 1
+            if error_streak >= len(members) + 2:
+                yield _sse("error", {
+                    "error": "多位成员连续发言失败，已停止本场圆桌。请用“测试该模型”检查各成员模型配置。"
+                })
+                return
+        else:
+            error_streak = 0
+            # 点名工具未被成功调用时，按正文 @成员名 兜底识别
+            if relay == "mention" and not mentions:
+                mentions = _extract_mentions(final_text, [r["name"] for r in roster], exclude=name)
 
         async with AsyncSessionLocal() as session:
             conv = await session.get(AgentConversation, conversation_id)
