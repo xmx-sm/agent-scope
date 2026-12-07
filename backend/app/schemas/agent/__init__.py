@@ -9,7 +9,7 @@ from app.schemas.agent.collaboration import (
     SuperAgentSaveIn,
     SuperConversationIn,
 )
-from app.schemas.agent.config import ModelFetchIn, UserAgentConfigIn
+from app.schemas.agent.config import ModelFetchIn, ModelTestIn, UserAgentConfigIn
 from app.schemas.agent.conversation import ConversationBranchIn, ConversationRenameIn
 from app.schemas.agent.knowledge import (
     KnowledgeSearchIn,
@@ -40,6 +40,7 @@ __all__ = [
     "ConversationRenameIn",
     "ConversationBranchIn",
     "ModelFetchIn",
+    "ModelTestIn",
     "UserAgentConfigIn",
     "KnowledgeSearchIn",
     "LibraryCreateIn",

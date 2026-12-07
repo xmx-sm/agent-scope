@@ -295,3 +295,12 @@ Markdown 依赖：`markdown-it`、`highlight.js`、`dompurify`；支持表格、
 | `src/stores/chat.js` | 新增 `roundtableFinish`（兼容 SSE 汇总流与「已在跑」JSON 两种响应） |
 
 新增接口引用：`/agent/providers`、`/agent/models`、`/tools/mine`、`/agent/model-presets`、`/agent/model-preset`、`/agent/roundtable/finish/{id}`。
+
+### 模型测试（v0.29）
+
+| 文件 | 变化 |
+|---|---|
+| `src/views/AgentSelfConfig.vue` | 新增 `testModel` 与结果横幅（`testing/testResult`），自定义与系统默认两种来源均可测试 |
+| `src/views/Roundtable.vue` | 成员 `MemberForm` 新增“测试该模型”与行内结果（`testMemberModel`，`member._testing/_test`） |
+
+接口：`POST /api/agent/models/test`。

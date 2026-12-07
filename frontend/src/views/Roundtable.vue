@@ -98,6 +98,7 @@
               @move="dir => moveMember(index, dir)"
               @fetch-models="() => fetchModels(member)"
               @save-preset="() => saveAsPreset(member)"
+              @test="() => testMemberModel(member)"
             />
           </el-collapse-item>
         </el-collapse>
@@ -153,7 +154,8 @@ function blankMember(index) {
     _key: `${Date.now()}-${Math.random()}`,
     id: '', name: '', description: '', system_prompt: '', color: PALETTE[index % PALETTE.length],
     llm_config: blankLlm(), model_source: 'own', preset_id: '',
-    tools_enabled: false, allowed_tools: [], sort_order: index, is_active: true, _models: [], _fetching: false
+    tools_enabled: false, allowed_tools: [], sort_order: index, is_active: true, _models: [], _fetching: false,
+    _testing: false, _test: null
   }
 }
 function normalizeMember(raw, index) {
@@ -162,7 +164,7 @@ function normalizeMember(raw, index) {
     _key: raw?.id || `${Date.now()}-${Math.random()}`,
     llm_config: { ...blankLlm(), ...(raw?.llm_config || {}) },
     allowed_tools: Array.isArray(raw?.allowed_tools) ? raw.allowed_tools : [],
-    _models: [], _fetching: false
+    _models: [], _fetching: false, _testing: false, _test: null
   }
 }
 
@@ -174,7 +176,7 @@ const MemberForm = defineComponent({
     toolView: { type: Object, default: () => ({ groups: [] }) },
     canUp: Boolean, canDown: Boolean
   },
-  emits: ['remove', 'move', 'fetchModels', 'savePreset'],
+  emits: ['remove', 'move', 'fetchModels', 'savePreset', 'test'],
   setup(props, { emit }) {
     const m = props.member
     const showModel = () => m.model_source === 'custom'
@@ -232,6 +234,16 @@ const MemberForm = defineComponent({
         h(ElRadio, { value: 'preset' }, () => '选择预设'),
         h(ElRadio, { value: 'custom' }, () => '自定义')
       ])),
+      h('div', { class: 'row-inline test-line' }, [
+        h(ElButton, {
+          size: 'small', type: 'success', plain: true, loading: m._testing,
+          onClick: () => emit('test')
+        }, () => '测试该模型'),
+        m._test
+          ? h('span', { class: m._test.ok ? 'test-ok' : 'test-err' },
+              m._test.ok ? `✓ ${m._test.elapsed_ms}ms：${m._test.reply}` : `✕ ${m._test.error}`)
+          : null
+      ]),
       m.model_source === 'preset'
         ? h(ElFormItem, { label: '预设' }, () => h(ElSelect, {
             modelValue: m.preset_id, 'onUpdate:modelValue': (v) => (m.preset_id = v),
@@ -402,6 +414,27 @@ async function fetchModels(member) {
   } catch { /* ignore */ } finally { member._fetching = false }
 }
 
+async function testMemberModel(member) {
+  if (member.model_source === 'custom' && (!member.llm_config.model || !member.llm_config.base_url)) {
+    return ElMessage.warning('请先填写模型与 API 地址')
+  }
+  if (member.model_source === 'preset' && !member.preset_id) {
+    return ElMessage.warning('请先选择模型预设')
+  }
+  member._testing = true
+  member._test = null
+  try {
+    const payload = { model_source: member.model_source, preset_id: member.preset_id || '' }
+    if (member.model_source === 'custom') {
+      Object.assign(payload, member.llm_config)
+    }
+    const data = await api.post('/agent/models/test', payload)
+    member._test = { ok: true, reply: data.reply, elapsed_ms: data.elapsed_ms }
+  } catch (error) {
+    member._test = { ok: false, error: error.message || '测试失败' }
+  } finally { member._testing = false }
+}
+
 async function saveAsPreset(member) {
   if (!member.llm_config.model || !member.llm_config.base_url) {
     return ElMessage.warning('请先填写模型与 API 地址')
@@ -507,6 +540,9 @@ onMounted(async () => { await loadAux(); await loadList() })
 .actions { display: flex; gap: 10px; margin-top: 18px; }
 .hint { font-size: 12px; color: var(--app-muted); margin: 4px 0; }
 .row-inline { display: flex; align-items: center; gap: 10px; }
+.test-line { margin: 6px 0; }
+.test-ok { font-size: 12px; color: #16a34a; }
+.test-err { font-size: 12px; color: #dc2626; }
 .order-actions { margin: -6px 0 8px; }
 .tool-tree { display: flex; flex-direction: column; gap: 8px; }
 .tool-group { border: 1px solid var(--app-border); border-radius: 8px; padding: 8px 12px; }

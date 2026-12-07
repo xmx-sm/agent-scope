@@ -10,6 +10,25 @@ class ModelFetchIn(BaseModel):
     key_config: str = ""
 
 
+class ModelTestIn(BaseModel):
+    model_source: str = "own"  # system | own | custom | preset
+    preset_id: str = ""
+    provider: str = ""
+    base_url: str = ""
+    api_key: str = ""
+    model: str = ""
+    temperature: float | None = None
+    max_tokens: int | None = None
+    context_window: int | None = None
+    stream: bool | None = None
+    think: bool | None = None
+    thinking_budget: int | None = None
+    reasoning_effort: str = ""
+    system_prompt: str = ""
+    prompt: str = ""
+    timeout: int = 60
+
+
 class UserAgentConfigIn(BaseModel):
     use_system_default: bool = False
     provider: str = "openai-compatible"

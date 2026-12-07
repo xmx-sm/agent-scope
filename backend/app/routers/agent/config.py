@@ -28,6 +28,7 @@ from app.schemas import (
     ConversationCreateIn,
     ConversationRenameIn,
     ModelFetchIn,
+    ModelTestIn,
     ToolConfigIn,
     TtsIn,
     UserAgentConfigIn,
@@ -47,6 +48,7 @@ from app.services.agent.conversation import attachments as attachment_service
 from app.services.agent.config import user_config as user_config_service
 from app.services.access.tools import tool_config as tool_config_service
 from app.services.agent.runtime.stream_manager import resume_events
+from app.services.agent.runtime import llm_test
 from app.services.llm import providers as agent_config_service
 from app.utils.mask import SENTINEL
 
@@ -180,4 +182,18 @@ async def fetch_user_models(
             }
         ),
         "模型列表已获取",
+    )
+
+
+@router.post("/models/test")
+async def test_user_model(
+    body: ModelTestIn, user: User = Depends(require_permission("ai.use")),
+    db: AsyncSession = Depends(get_db),
+):
+    """用真实对话引擎发一句话，确认模型能否正常应答（无需新建对话窗口）。"""
+    return ok(
+        await llm_test.async_test_chat(
+            {"session": db, "user": user, "data": body.model_dump()}
+        ),
+        "模型可正常对话",
     )

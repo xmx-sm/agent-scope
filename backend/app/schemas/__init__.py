@@ -38,6 +38,7 @@ from app.schemas.agent import (
     LibraryUpdateIn,
     McpSaveIn,
     ModelFetchIn,
+    ModelTestIn,
     ParseConfigIn,
     RagSearchIn,
     ScheduledSaveIn,
@@ -59,6 +60,7 @@ from app.schemas.system import ConfigUpdateIn, MenuCreateIn, MenuPrefIn, MenuReo
 __all__ = [
     "RegisterIn",
     "ModelFetchIn",
+    "ModelTestIn",
     "UserAgentConfigIn",
     "LoginIn",
     "RefreshIn",

@@ -10,7 +10,10 @@
       </el-radio-group>
 
       <div v-if="useDefault" class="system-info">
-        <p class="muted">当前使用系统默认配置：</p>
+        <div class="sys-head">
+          <p class="muted">当前使用系统默认配置：</p>
+          <el-button type="success" plain size="small" :loading="testing" @click="testModel">测试连接</el-button>
+        </div>
         <div class="info-grid">
           <div><span class="muted">模型</span><b>{{ view.system.model || '未配置' }}</b></div>
           <div><span class="muted">地址</span><b>{{ view.system.base_url || '未配置' }}</b></div>
@@ -39,6 +42,7 @@
                   <el-option v-for="name in models" :key="name" :label="name" :value="name" />
                 </el-select>
                 <el-button :loading="fetching" @click="fetchModels">获取模型</el-button>
+                <el-button type="success" plain :loading="testing" @click="testModel">测试</el-button>
               </div>
             </el-form-item>
           </div>
@@ -91,6 +95,18 @@
         </el-collapse-item>
       </el-collapse>
 
+      <el-alert
+        v-if="testResult"
+        class="test-result"
+        :type="testResult.ok ? 'success' : 'error'"
+        :closable="true"
+        show-icon
+        :title="testResult.ok ? `模型可正常对话（${testResult.elapsed_ms}ms）` : '模型无法对话'"
+      >
+        <div v-if="testResult.ok" class="test-reply">模型回复：{{ testResult.reply }}</div>
+        <div v-else>{{ testResult.error }}</div>
+      </el-alert>
+
       <div class="save-bar">
         <el-button @click="reset" :loading="resetting">恢复系统默认</el-button>
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
@@ -101,13 +117,15 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElAlert, ElMessage } from 'element-plus'
 import api from '../utils/api'
 
 const loading = ref(false)
 const saving = ref(false)
 const resetting = ref(false)
 const fetching = ref(false)
+const testing = ref(false)
+const testResult = ref(null)
 const useDefault = ref(true)
 const openSections = ref(['model', 'generation'])
 const view = ref({ system: {}, user: {}, effective: {} })
@@ -178,6 +196,29 @@ async function fetchModels() {
   }
 }
 
+async function testModel() {
+  testing.value = true
+  testResult.value = null
+  try {
+    const payload = useDefault.value
+      ? { model_source: 'system' }
+      : {
+          model_source: 'custom',
+          provider: form.provider, base_url: form.base_url, api_key: form.api_key, model: form.model,
+          temperature: form.temperature, max_tokens: form.max_tokens, context_window: form.context_window,
+          think: form.think, thinking_budget: form.thinking_budget, reasoning_effort: form.reasoning_effort,
+          system_prompt: form.system_prompt
+        }
+    const data = await api.post('/agent/models/test', payload)
+    testResult.value = { ok: true, reply: data.reply, elapsed_ms: data.elapsed_ms }
+    ElMessage.success('模型可正常对话')
+  } catch (error) {
+    testResult.value = { ok: false, error: error.message || '测试失败' }
+  } finally {
+    testing.value = false
+  }
+}
+
 async function save() {
   saving.value = true
   try {
@@ -218,6 +259,21 @@ onMounted(load)
   background: #f8fafc;
   border-radius: 10px;
   padding: 14px;
+}
+
+.sys-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.test-result {
+  margin-top: 16px;
+}
+
+.test-reply {
+  font-size: 13px;
+  white-space: pre-wrap;
 }
 
 .info-grid {
