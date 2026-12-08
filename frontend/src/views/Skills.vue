@@ -17,7 +17,12 @@
       <div class="skill-list">
         <div v-for="skill in skills" :key="skill.id" class="skill-card">
           <div class="skill-main">
-            <div class="skill-name">{{ skill.name }}</div>
+            <div class="skill-name">
+              {{ skill.name }}
+              <el-tag size="small" :type="skill.source === 'ai' ? 'warning' : 'info'" effect="plain">
+                {{ skill.source === 'ai' ? 'AI 创建' : '手动创建' }}
+              </el-tag>
+            </div>
             <div class="muted">{{ skill.description || '暂无描述' }}</div>
           </div>
           <div class="skill-actions">

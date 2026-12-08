@@ -14,7 +14,10 @@ from app.services.agent.conversation.conversations import async_get_owned, async
 from app.services.agent.runtime.scope_bridge import ROOT  # noqa: F401 确保 scope 路径已注入
 from app.services.agent.resources.mcps import async_active_servers
 from app.services.agent.resources.skills import async_active_dirs
-from app.services.agent.resources.subagents import async_specs as async_subagent_specs
+from app.services.agent.resources.subagents import (
+    async_record_use as async_record_subagent_use,
+    async_specs as async_subagent_specs,
+)
 from app.services.agent.runtime.toolkit import async_build_toolkit
 from app.services.config.service import async_get_config
 from app.services.agent.config.user_config import async_effective
@@ -136,6 +139,7 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
     attachment_ids = params.get("attachment_ids") or []
     super_depth = int(params.get("super_depth") or 0)
     tools_enabled = bool(params.get("tools_enabled", True))
+    subagent_lifecycle = ""
     source = str(params.get("source") or "web")
     member_override = params.get("member_override")
     extra_tool_groups = params.get("extra_tool_groups") or []
@@ -301,12 +305,18 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
             if tools_enabled:
                 from scope.agent.delegate import register_delegate_tool
 
+                async def _record_subagent_use(name: str) -> None:
+                    await async_record_subagent_use(
+                        {"user_id": user.id, "name": name}
+                    )
+
                 await register_delegate_tool(
                     toolkit,
                     default_llm=llm,
                     subagents=subagent_specs,
                     owner=user.id,
                     register_task_tool=True,
+                    on_delegated=_record_subagent_use,
                 )
                 # 让 AI 自行创建子智能体：可选工具只能是当前主智能体已装配的工具，
                 # 且必须属于工具目录（只能收缩，不能放开）。
@@ -344,11 +354,24 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
                             }
                         )
                     )
+                    subagent_lifecycle = (
+                        "\n\n## 子智能体生命周期\n"
+                        "- 创建前先调用 `subagent_list` 查看已有子智能体及其描述、标签、使用次数。\n"
+                        "- 已有能力匹配时优先复用；只调整职责/工具时用同名 `subagent_create` 更新，不要新建近似 Agent。\n"
+                        "- 临时任务用 `ephemeral=true` 并设置 `ttl_seconds`；任务完成后主动调用 `subagent_delete` 释放。\n"
+                        "- 长期任务设置 `memory_enabled=true` 保留记忆。\n"
+                        "- 为便于复用，创建时填写清晰的 `description` 和 `tags`。"
+                    )
                 # 凭证与定时任务：独立权限组，可在 AI 工具权限中收紧。
                 from app.services.agent.resources.self_service_tools import (
                     build_a2a_config_group,
                     build_automation_group,
                     build_credential_group,
+                )
+                from app.services.agent.resources.platform_tools import (
+                    build_knowledge_group,
+                    build_mcp_config_group,
+                    build_skill_config_group,
                 )
 
                 toolkit.tool_groups.extend(
@@ -363,6 +386,21 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
                 )
                 toolkit.tool_groups.extend(
                     build_a2a_config_group(
+                        {"user_id": user.id, "tools": enabled_tools}
+                    )
+                )
+                toolkit.tool_groups.extend(
+                    build_mcp_config_group(
+                        {"user_id": user.id, "tools": enabled_tools}
+                    )
+                )
+                toolkit.tool_groups.extend(
+                    build_skill_config_group(
+                        {"user_id": user.id, "tools": enabled_tools}
+                    )
+                )
+                toolkit.tool_groups.extend(
+                    build_knowledge_group(
                         {"user_id": user.id, "tools": enabled_tools}
                     )
                 )
@@ -385,6 +423,8 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
         full_prompt += knowledge_text
     if security_prompt:
         full_prompt += "\n\n" + security_prompt.strip()
+    if subagent_lifecycle:
+        full_prompt += subagent_lifecycle
     if history:
         full_prompt += "\n\n[最近对话]\n" + history
 

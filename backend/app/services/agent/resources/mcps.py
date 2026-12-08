@@ -22,6 +22,7 @@ def _public(row: UserMcp) -> dict:
         "args": json.loads(row.args or "[]"),
         "env": json.loads(row.env or "{}"),
         "is_active": row.is_active,
+        "source": row.source or "user",
     }
 
 
@@ -75,6 +76,7 @@ async def async_save(params: dict) -> dict:
         ).scalar_one_or_none()
     if row is None:
         row = UserMcp(user_id=user.id, name=name)
+        row.source = "ai" if str(data.get("source") or "") == "ai" else "user"
         session.add(row)
     row.name = name
     row.mcp_type = mcp_type

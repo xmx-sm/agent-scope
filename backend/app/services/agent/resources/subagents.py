@@ -2,11 +2,13 @@
 
 import json
 import shutil
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import AsyncSessionLocal
 from app.core.deps import ApiError
 from app.core.tools import all_items
 from app.models import User, UserSubagent
@@ -18,9 +20,13 @@ from app.utils.mask import SENTINEL, mask_secret
 _SYSTEM_TOOLS = frozenset({
     "subagent_create", "subagent_delete",
     "credential_view", "credential_model", "credential_email", "credential_reset",
+    "credential_embedding",
     "automation_list", "automation_create", "automation_toggle",
     "automation_run", "automation_delete",
     "a2a_peer_list", "a2a_peer_save", "a2a_peer_delete",
+    "mcp_list", "mcp_save", "mcp_delete",
+    "skill_list", "skill_create", "skill_toggle", "skill_delete",
+    "knowledge_library", "knowledge_document", "knowledge_share",
 })
 _ALLOWED = {item["tool"] for item in all_items()} - _SYSTEM_TOOLS
 LLM_FIELDS = (
@@ -69,6 +75,14 @@ def _clean_llm(raw) -> dict:
     }
 
 
+def _load_tags(raw: str) -> list[str]:
+    try:
+        data = json.loads(raw or "[]")
+        return [str(x) for x in data if str(x).strip()][:20] if isinstance(data, list) else []
+    except (ValueError, TypeError):
+        return []
+
+
 def _public(row: UserSubagent) -> dict:
     """内部辅助函数：_public。
     参数：row。
@@ -88,6 +102,13 @@ def _public(row: UserSubagent) -> dict:
         "memory_enabled": (
             row.memory_enabled if row.memory_enabled is not None else True
         ),
+        "tags": _load_tags(row.tags),
+        "use_count": int(row.use_count or 0),
+        "last_used_at": (
+            row.last_used_at.isoformat() if row.last_used_at else None
+        ),
+        "ephemeral": bool(row.ephemeral),
+        "expires_at": row.expires_at.isoformat() if row.expires_at else None,
         "source": row.source or "user",
     }
 
@@ -169,6 +190,25 @@ async def async_save(params: dict) -> dict:
     row.is_active = bool(data.get("is_active", True))
     if "memory_enabled" in data:
         row.memory_enabled = bool(data.get("memory_enabled"))
+    if "tags" in data:
+        raw_tags = data.get("tags") or []
+        if not isinstance(raw_tags, list):
+            raise ApiError("tags 必须是字符串列表")
+        tags = []
+        for item in raw_tags:
+            text = str(item or "").strip()
+            if text and text not in tags:
+                tags.append(text[:40])
+        row.tags = json.dumps(tags[:20], ensure_ascii=False)
+    if "ephemeral" in data:
+        row.ephemeral = bool(data.get("ephemeral"))
+    if row.ephemeral:
+        if "ttl_seconds" in data or row.expires_at is None:
+            ttl = int(data.get("ttl_seconds") or 86400)
+            ttl = max(60, min(ttl, 30 * 86400))
+            row.expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl)
+    else:
+        row.expires_at = None
     await session.commit()
     await session.refresh(row)
     return _public(row)
@@ -219,6 +259,11 @@ def _spec_from_row(
         "mode": row.mode,
         "source": row.source or "user",
         "memory_enabled": memory_on,
+        "tags": _load_tags(row.tags),
+        "use_count": int(row.use_count or 0),
+        "last_used_at": row.last_used_at.isoformat() if row.last_used_at else None,
+        "ephemeral": bool(row.ephemeral),
+        "expires_at": row.expires_at.isoformat() if row.expires_at else None,
     }
     # 子智能体长期记忆：每个子智能体独立目录，跨委派与跨会话保留。
     if memory_on:
@@ -245,10 +290,70 @@ def _spec_from_row(
     return spec
 
 
+def _memory_dir(user_id: str, subagent_id: str) -> Path:
+    return (
+        Path(ROOT)
+        / "backend"
+        / "uploads"
+        / "agents"
+        / f"user_{user_id}"
+        / "subagents"
+        / subagent_id
+    )
+
+
+async def _cleanup_expired(session: AsyncSession, user_id: str) -> int:
+    """删除已过期的临时子智能体，返回删除数量。"""
+    now = datetime.now(timezone.utc)
+    rows = (
+        await session.execute(
+            select(UserSubagent).where(
+                UserSubagent.user_id == user_id,
+                UserSubagent.ephemeral.is_(True),
+                UserSubagent.expires_at.is_not(None),
+                UserSubagent.expires_at <= now,
+            )
+        )
+    ).scalars().all()
+    if not rows:
+        return 0
+    dirs = [_memory_dir(user_id, row.id) for row in rows]
+    for row in rows:
+        await session.delete(row)
+    await session.commit()
+    for path in dirs:
+        if path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+    return len(rows)
+
+
+async def async_record_use(params: dict) -> None:
+    """记录一次子智能体委派：累加次数并更新最近使用时间。"""
+    user_id = str(params.get("user_id") or "")
+    name = str(params.get("name") or "").strip()
+    if not user_id or not name:
+        return
+    async with AsyncSessionLocal() as session:
+        row = (
+            await session.execute(
+                select(UserSubagent).where(
+                    UserSubagent.user_id == user_id,
+                    UserSubagent.name == name,
+                )
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            return
+        row.use_count = int(row.use_count or 0) + 1
+        row.last_used_at = datetime.now(timezone.utc)
+        await session.commit()
+
+
 async def async_specs(params: dict) -> list[dict]:
     """返回可用于 scope 委派的 spec 列表，工具按用户有效权限过滤。"""
     session: AsyncSession = params["session"]
     user: User = params["user"]
+    await _cleanup_expired(session, user.id)
     rows = (
         await session.execute(
             select(UserSubagent).where(

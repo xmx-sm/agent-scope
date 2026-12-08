@@ -97,6 +97,7 @@ TOOL_GROUPS: list[dict] = [
             {"name": "credential_view", "label": "查看凭证", "description": "查看脱敏后的凭证配置"},
             {"name": "credential_model", "label": "配置模型", "description": "配置个人对话模型与 API Key"},
             {"name": "credential_email", "label": "配置邮箱", "description": "配置个人 SMTP / IMAP 凭证"},
+            {"name": "credential_embedding", "label": "配置 Embedding", "description": "配置个人 Embedding 凭证"},
             {"name": "credential_reset", "label": "重置凭证", "description": "恢复凭证为系统默认"},
         ],
     },
@@ -120,6 +121,37 @@ TOOL_GROUPS: list[dict] = [
             {"name": "a2a_peer_list", "label": "伙伴列表", "description": "列出 A2A 伙伴"},
             {"name": "a2a_peer_save", "label": "保存伙伴", "description": "创建或更新 A2A 伙伴"},
             {"name": "a2a_peer_delete", "label": "删除伙伴", "description": "删除 A2A 伙伴"},
+        ],
+    },
+    {
+        "name": "mcp_config",
+        "label": "MCP 配置",
+        "description": "让 AI 配置 HTTP MCP 服务；仅允许公网地址",
+        "tools": [
+            {"name": "mcp_list", "label": "服务列表", "description": "列出 MCP 服务"},
+            {"name": "mcp_save", "label": "保存服务", "description": "创建或更新 HTTP MCP 服务"},
+            {"name": "mcp_delete", "label": "删除服务", "description": "删除 MCP 服务"},
+        ],
+    },
+    {
+        "name": "skill_config",
+        "label": "Skills 管理",
+        "description": "让 AI 上传、启停、删除 Skills",
+        "tools": [
+            {"name": "skill_list", "label": "技能列表", "description": "列出 Skills"},
+            {"name": "skill_create", "label": "上传技能", "description": "用 ZIP 创建 Skill"},
+            {"name": "skill_toggle", "label": "启停技能", "description": "启用或停用 Skill"},
+            {"name": "skill_delete", "label": "删除技能", "description": "删除 Skill"},
+        ],
+    },
+    {
+        "name": "knowledge",
+        "label": "知识库管理",
+        "description": "让 AI 管理知识库、文档与共享",
+        "tools": [
+            {"name": "knowledge_library", "label": "知识库", "description": "列表 / 创建 / 更新 / 删除"},
+            {"name": "knowledge_document", "label": "文档", "description": "列表 / 上传 / 解析 / 删除 / 切片"},
+            {"name": "knowledge_share", "label": "共享", "description": "共享列表 / 添加 / 移除"},
         ],
     },
     # ---- 公网部署安全策略：禁用知识库工具（2026-11-23）----

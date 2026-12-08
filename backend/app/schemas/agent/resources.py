@@ -30,6 +30,9 @@ class SubagentSaveIn(BaseModel):
     mode: str = "auto"
     is_active: bool = True
     memory_enabled: bool = True
+    tags: list[str] = Field(default_factory=list)
+    ephemeral: bool = False
+    ttl_seconds: int | None = None
 
 
 class MemoryToggleIn(BaseModel):

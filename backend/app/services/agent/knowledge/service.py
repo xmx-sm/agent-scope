@@ -173,6 +173,7 @@ def _public_library(row: VectorLibrary, permission: str = "owner") -> dict:
         "config": json.loads(row.config or "{}"),
         "status": row.status,
         "origin": row.origin,
+        "source": row.source or "user",
         "auto_parse": row.auto_parse,
         "parse_interval": row.parse_interval,
         "last_scan_at": row.last_scan_at.isoformat() if row.last_scan_at else None,
@@ -314,6 +315,7 @@ async def async_library_create(params: dict) -> dict:
         auto_parse=bool(data.get("auto_parse")),
         parse_interval=max(60, min(int(data.get("parse_interval") or 300), 86400)),
     )
+    row.source = "ai" if str(data.get("source") or "") == "ai" else "user"
     session.add(row)
     await session.commit()
     await session.refresh(row)

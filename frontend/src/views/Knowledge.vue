@@ -22,6 +22,13 @@
               </template>
             </el-table-column>
             <el-table-column prop="vector_type" label="类型" width="105" />
+            <el-table-column label="来源" width="100">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.source === 'ai' ? 'warning' : 'info'" effect="plain">
+                  {{ row.source === 'ai' ? 'AI 创建' : '手动创建' }}
+                </el-tag>
+              </template>
+            </el-table-column>
             <el-table-column prop="document_count" label="文档" width="70" />
             <el-table-column label="切片" width="70">
               <template #default="{ row }">

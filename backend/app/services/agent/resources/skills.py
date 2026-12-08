@@ -42,6 +42,7 @@ async def async_list(params: dict) -> list[dict]:
             "description": row.description,
             "directory": row.directory,
             "is_active": row.is_active,
+            "source": row.source or "user",
         }
         for row in rows
     ]
@@ -110,6 +111,7 @@ async def async_upload_zip(params: dict) -> dict:
     ).scalar_one_or_none()
     if row is None:
         row = UserSkill(user_id=user.id, name=name, directory=str(target))
+        row.source = "ai" if str(params.get("source") or "") == "ai" else "user"
         session.add(row)
     row.description = description
     row.directory = str(target)

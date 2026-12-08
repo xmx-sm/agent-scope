@@ -24,6 +24,7 @@ class VectorLibrary(Base):
     config: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
     origin: Mapped[str] = mapped_column(String(20), nullable=False, default="platform")
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
     auto_parse: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     parse_interval: Mapped[int] = mapped_column(Integer, nullable=False, default=300)
     last_scan_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

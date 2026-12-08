@@ -13,6 +13,13 @@
 
       <el-table :data="mcps" size="small" stripe>
         <el-table-column prop="name" label="名称" min-width="130" />
+        <el-table-column label="来源" width="100">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.source === 'ai' ? 'warning' : 'info'" effect="plain">
+              {{ row.source === 'ai' ? 'AI 创建' : '手动创建' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="mcp_type" label="类型" width="90">
           <template #default="{ row }">
             <el-tag v-if="row.mcp_type === 'stdio'" size="small" type="info">stdio 已禁用</el-tag>

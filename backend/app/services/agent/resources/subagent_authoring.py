@@ -84,6 +84,9 @@ def build_subagent_authoring_group(params: dict) -> list[ToolGroup]:
         tools: list = None,
         mode: str = None,
         memory_enabled: bool = None,
+        tags: list = None,
+        ephemeral: bool = None,
+        ttl_seconds: int = None,
     ) -> dict:
         """创建或更新一个子智能体（同名覆盖）。
 
@@ -93,6 +96,9 @@ def build_subagent_authoring_group(params: dict) -> list[ToolGroup]:
         :param tools: [选填] 工具名列表，只能从当前可用工具中选择，不能越权
         :param mode: [选填] auto / blackbox / transparent
         :param memory_enabled: [选填] 是否启用该子智能体的长期记忆（仍受全局记忆开关约束）
+        :param tags: [选填] 能力标签，便于后续复用检索
+        :param ephemeral: [选填] 是否为临时子智能体
+        :param ttl_seconds: [选填] 临时子智能体有效期，默认 24 小时
         :return: 统一信封
         """
         try:
@@ -132,6 +138,17 @@ def build_subagent_authoring_group(params: dict) -> list[ToolGroup]:
             }
             if memory_enabled is not None:
                 save_data["memory_enabled"] = bool(memory_enabled)
+            if tags is not None:
+                if not isinstance(tags, list):
+                    return _err("tags 必须是字符串列表")
+                save_data["tags"] = [str(item) for item in tags if str(item).strip()]
+            if ephemeral is not None:
+                save_data["ephemeral"] = bool(ephemeral)
+            if ttl_seconds is not None:
+                try:
+                    save_data["ttl_seconds"] = int(ttl_seconds)
+                except (TypeError, ValueError):
+                    return _err("ttl_seconds 必须是整数")
             try:
                 await async_save(
                     {
@@ -163,6 +180,9 @@ def build_subagent_authoring_group(params: dict) -> list[ToolGroup]:
                 "mode": clean_mode,
                 "source": source,
                 "memory_enabled": bool((spec or {}).get("memory_enabled")),
+                "tags": (spec or {}).get("tags") or [],
+                "ephemeral": bool((spec or {}).get("ephemeral")),
+                "expires_at": (spec or {}).get("expires_at"),
             },
             f"子智能体已保存（来源：{'AI' if source == 'ai' else '用户'}）",
         )
@@ -226,6 +246,19 @@ def build_subagent_authoring_group(params: dict) -> list[ToolGroup]:
                 "memory_enabled": {
                     "type": "boolean",
                     "description": "是否启用该子智能体的长期记忆（仍受全局记忆开关约束）",
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "能力标签，便于后续复用检索",
+                },
+                "ephemeral": {
+                    "type": "boolean",
+                    "description": "是否为临时子智能体；任务完成后应主动删除",
+                },
+                "ttl_seconds": {
+                    "type": "integer",
+                    "description": "临时子智能体有效期秒数，默认 86400",
                 },
             },
             "required": ["name", "system_prompt"],

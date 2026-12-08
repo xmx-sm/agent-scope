@@ -295,6 +295,74 @@ def build_credential_group(params: dict) -> list[ToolGroup]:
             "邮箱凭证已保存（由 AI 修改，密钥不回显）",
         )
 
+    async def _embedding(
+        provider: str = None,
+        base_url: str = None,
+        api_key: str = None,
+        model: str = None,
+        dimensions: int = None,
+    ) -> dict:
+        """配置个人 Embedding 凭证。
+
+        :param provider: 服务商
+        :param base_url: API 地址，留空沿用现有配置
+        :param api_key: API Key，留空表示保持原值
+        :param model: Embedding 模型
+        :param dimensions: 向量维度
+        """
+        provider_text = str(provider or "").strip()
+        model_text = str(model or "").strip()
+        if not provider_text or not model_text:
+            return _err("provider 与 model 不能为空")
+        base_text = str(base_url or "").strip()
+        if base_text:
+            if not base_text.startswith(("http://", "https://")):
+                return _err("base_url 必须以 http:// 或 https:// 开头")
+            from scope.common.net_guard import check_url
+
+            allowed, reason = await check_url(base_text)
+            if not allowed:
+                return _err(f"base_url 未通过出站安全校验：{reason}")
+        async with AsyncSessionLocal() as session:
+            user = await session.get(User, user_id)
+            if user is None:
+                return _err("用户不存在或已失效")
+            current = await tool_config_service.async_view(
+                {"session": session, "user_id": user_id, "category": "embedding"}
+            )
+            config = dict(current.get("effective") or {})
+            config.update({"provider": provider_text, "model": model_text})
+            if base_text:
+                config["base_url"] = base_text
+            config["api_key"] = _as_sentinel(api_key)
+            if dimensions is not None:
+                config["dimensions"] = int(dimensions)
+            try:
+                view = await tool_config_service.async_save(
+                    {
+                        "session": session,
+                        "user": user,
+                        "category": "embedding",
+                        "data": {
+                            "use_default": False,
+                            "config": config,
+                            "source": "ai",
+                        },
+                    }
+                )
+            except ApiError as exc:
+                return _err(str(exc))
+        return _ok(
+            {
+                "category": "embedding",
+                "provider": view.get("effective", {}).get("provider"),
+                "model": view.get("effective", {}).get("model"),
+                "api_key": view.get("effective", {}).get("api_key"),
+                "source": "ai",
+            },
+            "Embedding 凭证已保存（由 AI 修改，密钥不回显）",
+        )
+
     async def _reset(kind: str = "model") -> dict:
         """恢复凭证配置为系统默认。
 
@@ -377,6 +445,28 @@ def build_credential_group(params: dict) -> list[ToolGroup]:
                     "use_tls": {"type": "boolean"},
                 },
                 "required": ["smtp_host", "host_user"],
+                "additionalProperties": False,
+            },
+            is_concurrency_safe=False,
+        ))
+    if "credential_embedding" in enabled:
+        tools.append(FunctionTool(
+            _embedding,
+            name="credential_embedding",
+            description=(
+                "配置个人 Embedding 凭证。留空 api_key 表示保持原密钥；"
+                "自定义 base_url 必须通过出站安全校验。"
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "provider": {"type": "string"},
+                    "base_url": {"type": "string"},
+                    "api_key": {"type": "string"},
+                    "model": {"type": "string"},
+                    "dimensions": {"type": "integer"},
+                },
+                "required": ["provider", "model"],
                 "additionalProperties": False,
             },
             is_concurrency_safe=False,

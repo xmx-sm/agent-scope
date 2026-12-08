@@ -60,6 +60,9 @@ def test_authoring_tools_cannot_be_granted_to_subagents():
         "automation_run",
         "a2a_peer_save",
         "a2a_peer_delete",
+        "mcp_save",
+        "skill_create",
+        "knowledge_library",
     ):
         assert tool not in names
 
@@ -78,9 +81,13 @@ def test_subagent_spec_carries_memory_when_enabled():
         mode="auto",
         source="user",
         memory_enabled=True,
+        tags='["research"]',
+        ephemeral=True,
     )
     spec = _spec_from_row(row, set(), {}, memory_enabled=True)
     assert spec["memory_enabled"] is True
+    assert spec["tags"] == ["research"]
+    assert spec["ephemeral"] is True
     assert spec["memory"]["path"].endswith("/subagents/sid/memory")
     assert spec["memory"]["create_dir"] is True
     row.memory_enabled = False
@@ -119,3 +126,34 @@ def test_self_service_groups_only_include_enabled_tools():
         "a2a_peer_save",
     ]
     assert build_credential_group({"user_id": "u", "tools": set()}) == []
+
+
+def test_platform_groups_only_include_enabled_tools():
+    from app.services.agent.resources.platform_tools import (
+        build_knowledge_group,
+        build_mcp_config_group,
+        build_skill_config_group,
+    )
+
+    mcp = build_mcp_config_group(
+        {"user_id": "u", "tools": {"mcp_list", "mcp_save"}}
+    )
+    assert [tool.name for tool in mcp[0].tools] == ["mcp_list", "mcp_save"]
+
+    skills = build_skill_config_group(
+        {"user_id": "u", "tools": {"skill_list", "skill_create", "skill_delete"}}
+    )
+    assert [tool.name for tool in skills[0].tools] == [
+        "skill_list",
+        "skill_create",
+        "skill_delete",
+    ]
+
+    knowledge = build_knowledge_group(
+        {"user_id": "u", "tools": {"knowledge_library", "knowledge_document"}}
+    )
+    assert [tool.name for tool in knowledge[0].tools] == [
+        "knowledge_library",
+        "knowledge_document",
+    ]
+    assert build_mcp_config_group({"user_id": "u", "tools": set()}) == []

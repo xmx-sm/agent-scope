@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import os
 import time
 import uuid
@@ -691,6 +692,7 @@ async def register_delegate_tool(
     approval_handler: Any = None,
     main_agent: Any = None,
     approval_mode: str = None,
+    on_delegated: Any = None,
 ) -> None:
     """把委派工具 / 子智能体列表 / 后台任务查询注册进主 Toolkit。"""
     catalog = []
@@ -738,7 +740,15 @@ async def register_delegate_tool(
             payload["main_agent"] = main_agent
         if approval_mode:
             payload["approval_mode"] = approval_mode
-        return await async_delegate_tool(payload)
+        result = await async_delegate_tool(payload)
+        if result.get("code") == 200 and on_delegated is not None and subagent:
+            try:
+                callback = on_delegated(subagent)
+                if inspect.isawaitable(callback):
+                    await callback
+            except Exception:  # noqa: BLE001 - 统计失败不影响委派
+                pass
+        return result
 
     _delegate.__doc__ = _delegate.__doc__.replace("{catalog}", catalog_text)
     await toolkit.add_tool(FunctionTool(
@@ -754,6 +764,11 @@ async def register_delegate_tool(
             "mode": s.get("mode") or "auto",
             "source": s.get("source") or "user",
             "memory_enabled": bool(s.get("memory_enabled")),
+            "tags": list(s.get("tags") or []),
+            "use_count": int(s.get("use_count") or 0),
+            "last_used_at": s.get("last_used_at"),
+            "ephemeral": bool(s.get("ephemeral")),
+            "expires_at": s.get("expires_at"),
             "background": bool(s.get("background")),
         } for s in (subagents or []) if isinstance(s, dict) and s.get("name")]
         return _ok(items, f"共 {len(items)} 个子智能体" if items else "当前没有已配置的子智能体")

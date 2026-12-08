@@ -154,12 +154,28 @@ async def init_db() -> None:
                     "memory_enabled BOOLEAN NOT NULL DEFAULT TRUE"
                 )
             )
+            for column, ddl in (
+                ("tags", "TEXT NOT NULL DEFAULT '[]'"),
+                ("use_count", "INTEGER NOT NULL DEFAULT 0"),
+                ("last_used_at", "TIMESTAMPTZ"),
+                ("ephemeral", "BOOLEAN NOT NULL DEFAULT FALSE"),
+                ("expires_at", "TIMESTAMPTZ"),
+            ):
+                await conn.execute(
+                    text(
+                        f"ALTER TABLE user_subagents ADD COLUMN IF NOT EXISTS "
+                        f"{column} {ddl}"
+                    )
+                )
             for table in (
                 "user_subagents",
                 "user_agent_configs",
                 "user_tool_configs",
                 "user_scheduled_jobs",
                 "a2a_peers",
+                "user_skills",
+                "user_mcps",
+                "vector_libraries",
             ):
                 await conn.execute(
                     text(

@@ -21,6 +21,26 @@
           </template>
         </el-table-column>
         <el-table-column prop="description" label="描述" min-width="180" />
+        <el-table-column label="类型" width="90">
+          <template #default="{ row }">
+            <el-tooltip
+              v-if="row.ephemeral"
+              :content="row.expires_at ? `过期时间：${row.expires_at}` : '临时子智能体'"
+              placement="top"
+            >
+              <el-tag size="small" type="warning" effect="plain">临时</el-tag>
+            </el-tooltip>
+            <el-tag v-else size="small" type="success" effect="plain">长期</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="标签" min-width="140">
+          <template #default="{ row }">
+            <el-tag v-for="tag in row.tags || []" :key="tag" size="small" effect="plain" class="tool-tag">
+              {{ tag }}
+            </el-tag>
+            <span v-if="!(row.tags || []).length" class="muted">无</span>
+          </template>
+        </el-table-column>
         <el-table-column label="模型" min-width="140">
           <template #default="{ row }">
             <span>{{ row.llm_config?.model || '跟随个人配置' }}</span>
@@ -106,6 +126,17 @@
           <el-switch v-model="form.memory_enabled" />
           <span class="muted memory-hint">仍受 Agent 设置中的全局长期记忆开关约束</span>
         </el-form-item>
+        <el-form-item label="能力标签">
+          <el-select v-model="form.tags" multiple filterable allow-create default-first-option style="width: 100%" placeholder="便于后续复用检索" />
+        </el-form-item>
+        <div class="form-grid">
+          <el-form-item label="临时子智能体">
+            <el-switch v-model="form.ephemeral" />
+          </el-form-item>
+          <el-form-item v-if="form.ephemeral" label="有效期（小时）">
+            <el-input-number v-model="form.ttl_hours" :min="1" :max="720" :step="1" />
+          </el-form-item>
+        </div>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -156,7 +187,10 @@ function emptyForm() {
     tools: [],
     mode: 'auto',
     is_active: true,
-    memory_enabled: true
+    memory_enabled: true,
+    tags: [],
+    ephemeral: false,
+    ttl_hours: 24
   }
 }
 
@@ -195,7 +229,10 @@ function openEdit(row) {
     tools: [...(row.tools || [])],
     mode: row.mode,
     is_active: row.is_active,
-    memory_enabled: row.memory_enabled !== false
+    memory_enabled: row.memory_enabled !== false,
+    tags: [...(row.tags || [])],
+    ephemeral: !!row.ephemeral,
+    ttl_hours: 24
   })
   dialogVisible.value = true
 }
@@ -207,7 +244,11 @@ async function save() {
     Object.entries(form.llm_config || {}).forEach(([key, value]) => {
       if (value !== '' && value !== null && value !== undefined) llm[key] = value
     })
-    await api.post('/agent/subagents', { ...form, llm_config: llm })
+    await api.post('/agent/subagents', {
+      ...form,
+      ttl_seconds: form.ephemeral ? Number(form.ttl_hours || 24) * 3600 : null,
+      llm_config: llm
+    })
     ElMessage.success('子智能体已保存')
     dialogVisible.value = false
     await load()
