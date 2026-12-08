@@ -7,33 +7,29 @@ import re
 from typing import Any, Awaitable, Callable
 
 from agentscope.tool import (
-    # ---- 公网部署安全策略：禁用本地文件读取/写入/编辑/搜索（2026-11-23）----
-    # Edit,
     FunctionTool,
-    # Glob,
-    # Grep,
-    # LocalBackend,
-    # Read,
+    Glob,
+    Grep,
+    LocalBackend,
+    Read,
     TaskCreate,
     TaskGet,
     TaskList,
     TaskUpdate,
     ToolGroup,
     Toolkit,
-    # Write,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import User
-# from app.services.agent.knowledge import rag as rag_service  # 公网部署：禁用 RAG 工具
+from app.services.agent.knowledge import rag as rag_service
 from app.services.agent.runtime.scope_bridge import ROOT  # noqa: F401 确保 scope 路径已注入
 from app.services.agent.runtime.scope_bridge import WORKSPACE_ROOT, user_workspace
-from app.services.config.service import async_get_config
-# from app.services.access.security.db_policy import (  # 公网部署：禁用数据库工具
-#     apply_db_policy,
-#     async_get_db_policy,
-#     sanitize_model_db_config,
-# )
+from app.services.access.security.db_policy import (
+    apply_db_policy,
+    async_get_db_policy,
+    sanitize_model_db_config,
+)
 from app.services.access.security.guard import _redact_obj
 from app.services.access.security.identity import merge_identity
 from app.services.access.tools.evaluate import async_tool_view
@@ -127,6 +123,49 @@ def _scope_tool(fn: Callable[..., Awaitable[Any]], name: str, description: str,
     )
 
 
+def _disabled_write_tool(name: str) -> FunctionTool:
+    """注册写入/编辑工具占位，当前统一返回暂不支持。"""
+
+    if name == "Write":
+        schema = {
+            "type": "object",
+            "properties": {
+                "file_path": {"type": "string", "description": "文件绝对路径"},
+                "content": {"type": "string", "description": "写入内容"},
+            },
+            "required": ["file_path", "content"],
+        }
+        description = "写入文件（当前暂不支持）"
+    else:
+        schema = {
+            "type": "object",
+            "properties": {
+                "file_path": {"type": "string", "description": "文件绝对路径"},
+                "old_string": {"type": "string", "description": "待替换的原文"},
+                "new_string": {"type": "string", "description": "替换后的内容"},
+                "replace_all": {"type": "boolean", "description": "是否替换全部"},
+            },
+            "required": ["file_path", "old_string", "new_string"],
+        }
+        description = "编辑文件（当前暂不支持）"
+
+    async def call(**kwargs):
+        """暂不执行写入。"""
+        return {
+            "code": 400,
+            "data": None,
+            "message": f"暂不支持：{name} 写入功能尚未开放",
+        }
+
+    return FunctionTool(
+        call,
+        name=name,
+        description=description,
+        input_schema=schema,
+        is_concurrency_safe=False,
+    )
+
+
 async def async_build_toolkit(params: dict) -> Toolkit:
     """按用户权限构建 AgentScope Toolkit
 
@@ -139,24 +178,9 @@ async def async_build_toolkit(params: dict) -> Toolkit:
     os.makedirs(workspace, exist_ok=True)
     tool_filter = params.get("tool_filter")  # None=沿用用户全部已授权工具；list=成员级收窄
     view = await async_tool_view({"session": session, "user": user})
-    # ---- 公网部署安全策略：禁用数据库与 RAG 工具（2026-11-23）----
-    # db_policy = await async_get_db_policy({"session": session})
     email_cfg = await async_tool_config(
         {"session": session, "user_id": user.id, "category": "email"}
     )
-    # db_cfg = await async_tool_config(
-    #     {"session": session, "user_id": user.id, "category": "db"}
-    # )
-    # server_db = {
-    #     key: db_cfg.get(key)
-    #     for key in ("db_type", "host", "port", "user", "password", "database", "path", "dir")
-    #     if db_cfg.get(key) not in (None, "", 0)
-    # }
-    # rag_embedding = None
-    # try:
-    #     rag_embedding = await rag_service._embedding(session)
-    # except Exception:  # noqa: BLE001 - 未配置 embedding 时不阻断其它工具
-    #     rag_embedding = None
     email_runtime = {
         "smtp_host": email_cfg.get("smtp_host") or "",
         "smtp_port": email_cfg.get("smtp_port") or 465,
@@ -167,18 +191,6 @@ async def async_build_toolkit(params: dict) -> Toolkit:
         "profile_name": email_cfg.get("from_name") or "Agent Scope",
     }
 
-    # def build_db_data(kwargs: dict) -> dict:
-    #     """合并数据库策略与用户连接配置。"""
-    #     model_cfg = sanitize_model_db_config({"policy": db_policy, "db_config": kwargs.get("db_config") or {}})
-    #     merged = {**model_cfg, **server_db}
-    #     merged = apply_db_policy({"policy": db_policy, "db_config": merged})
-    #     data = {
-    #         key: value
-    #         for key, value in kwargs.items()
-    #         if key not in ("db_config", "host", "port", "user", "password", "database", "path", "dir")
-    #     }
-    #     data["db_config"] = merged
-    #     return data
     enabled = {
         (group["name"], tool["name"])
         for group in view["groups"]
@@ -186,13 +198,6 @@ async def async_build_toolkit(params: dict) -> Toolkit:
         if tool["enabled"]
     }
     group_enabled = {group["name"]: group["enabled"] for group in view["groups"]}
-    allow_shell = bool(
-        await async_get_config(
-            {"session": session, "key": "security.allow_agent_shell", "default": False}
-        )
-    )
-    if not allow_shell:
-        group_enabled["sys"] = False
 
     if tool_filter is not None:
         allow_groups: set[str] = set()
@@ -215,21 +220,20 @@ async def async_build_toolkit(params: dict) -> Toolkit:
         }
 
     basic_tools = []
-    # ---- 公网部署安全策略：禁用系统文件夹访问（2026-11-23）----
-    # 基础工具会通过 LocalBackend 读写/搜索 backend/uploads/agents 下的本地文件，
-    # 公网部署存在越权与信息泄露风险，默认不注册。恢复前请确认目录隔离与鉴权。
-    # if group_enabled.get("basic"):
-    #     backend = LocalBackend(workdir=user_workspace({"user_id": user.id}))
-    #     factories = {
-    #         "Read": lambda: Read(backend=backend),
-    #         "Write": lambda: Write(backend=backend),
-    #         "Edit": lambda: Edit(backend=backend),
-    #         "Glob": lambda: Glob(backend=backend),
-    #         "Grep": lambda: Grep(backend=backend),
-    #     }
-    #     for name, factory in factories.items():
-    #         if ("basic", name) in enabled:
-    #             basic_tools.append(factory())
+    if group_enabled.get("basic"):
+        backend = LocalBackend(workdir=user_workspace({"user_id": user.id}))
+        readers = {
+            "Read": lambda: Read(backend=backend),
+            "Glob": lambda: Glob(backend=backend),
+            "Grep": lambda: Grep(backend=backend),
+        }
+        for name, factory in readers.items():
+            if ("basic", name) in enabled:
+                basic_tools.append(factory())
+        # 写入/编辑工具保留入口，但统一返回“暂不支持”，避免模型误以为可以落盘。
+        for name in ("Write", "Edit"):
+            if ("basic", name) in enabled:
+                basic_tools.append(_disabled_write_tool(name))
 
     plan_tools = []
     if group_enabled.get("plan"):
@@ -248,37 +252,79 @@ async def async_build_toolkit(params: dict) -> Toolkit:
         groups.append(ToolGroup(name="plan", description="结构化任务清单", tools=plan_tools))
 
     # 业务工具包装
-    # from scope.tools.db.main_db import async_db_tools, async_db_write_tools  # 公网部署：禁用数据库工具
+    from scope.tools.db.main_db import async_db_tools
     from scope.tools.mail.main_mail import async_email_tools
     from scope.tools.mcp.main_mcp import async_mcp_tools
     from scope.tools.net.main_crawl import async_crawl_tools
     from scope.tools.net.main_net import async_req_tools
-    # from scope.tools.rag.main_rag import async_rag_tools  # 公网部署：禁用 RAG 工具
-    # from scope.tools.system.main_sys import async_sys_tools  # 公网部署：禁用 Shell 工具
+    from scope.tools.rag.main_rag import async_rag_tools
     from app.services.agent.collaboration.a2a import (
         async_a2a_tools,
         async_invoke_peer_by_name,
         async_peer_specs,
     )
 
-    # ---- 公网部署安全策略：禁用数据库工具与 RAG 工具（2026-11-23）----
-    # async def db_read(**kwargs):
-    #     """数据库只读工具。"""
-    #     return await async_db_tools(build_db_data(kwargs))
-    #
-    # async def db_write(**kwargs):
-    #     """数据库写入工具。"""
-    #     if not db_policy["allow_write"]:
-    #         return {"code": 403, "data": None, "message": "数据库写入已被默认策略禁用"}
-    #     return await async_db_write_tools(build_db_data(kwargs))
-    #
-    # async def rag_run(**kwargs):
-    #     """知识库工具入口。"""
-    #     data = dict(kwargs)
-    #     data.setdefault("rag_config", rag_service._rag_config(user.id, "default"))
-    #     if rag_embedding is not None:
-    #         data.setdefault("embedding", rag_embedding)
-    #     return await async_rag_tools(data)
+    db_policy = await async_get_db_policy({"session": session})
+    db_cfg = await async_tool_config(
+        {"session": session, "user_id": user.id, "category": "db"}
+    )
+    server_db = {
+        key: db_cfg.get(key)
+        for key in ("db_type", "host", "port", "user", "password", "database", "path", "dir")
+        if db_cfg.get(key) not in (None, "", 0)
+    }
+    rag_embedding = None
+    try:
+        rag_embedding = await rag_service._embedding(session, user.id)
+    except Exception:  # noqa: BLE001 - 未配置 embedding 时不阻断其它工具
+        rag_embedding = None
+
+    def build_db_data(kwargs: dict) -> dict:
+        """合并数据库策略与用户连接配置。"""
+        model_cfg = sanitize_model_db_config(
+            {"policy": db_policy, "db_config": kwargs.get("db_config") or {}}
+        )
+        merged = {**model_cfg, **server_db}
+        merged = apply_db_policy({"policy": db_policy, "db_config": merged})
+        data = {
+            key: value
+            for key, value in kwargs.items()
+            if key not in ("db_config", "host", "port", "user", "password", "database", "path", "dir")
+        }
+        data["db_config"] = merged
+        return data
+
+    async def db_read(**kwargs):
+        """数据库只读工具。"""
+        return await async_db_tools(build_db_data(kwargs))
+
+    async def db_write(**kwargs):
+        """数据库写入工具：当前暂不开放。"""
+        return {"code": 400, "data": None, "message": "暂不支持：数据库写入功能尚未开放"}
+
+    RAG_READ_FUNCTIONS = {
+        "read", "search", "list", "documents", "list_documents",
+        "storage", "ensure_storage",
+    }
+
+    async def rag_run(**kwargs):
+        """知识库只读工具入口。"""
+        data = dict(kwargs)
+        function = str(data.get("function") or "").strip().lower()
+        if function not in RAG_READ_FUNCTIONS:
+            return {
+                "code": 400,
+                "data": None,
+                "message": f"暂不支持：RAG {function or '(空)'} 操作尚未开放",
+            }
+        data.setdefault("rag_config", rag_service._rag_config(user.id, "default"))
+        if rag_embedding is not None:
+            data.setdefault("embedding", rag_embedding)
+        return await async_rag_tools(data)
+
+    async def sys_run(**kwargs):
+        """Shell 工具：当前暂不开放。"""
+        return {"code": 400, "data": None, "message": "暂不支持：Shell 执行功能尚未开放"}
 
     async def email_run(**kwargs):
         """邮件工具入口。"""
@@ -287,11 +333,10 @@ async def async_build_toolkit(params: dict) -> Toolkit:
         return await async_email_tools(data)
 
     registry = {
-        # ---- 公网部署安全策略：禁用数据库工具（2026-11-23）----
-        # "db": {
-        #     "async_db_tools": (db_read, "数据库查询"),
-        #     "async_db_write_tools": (db_write, "数据库写入"),
-        # },
+        "db": {
+            "async_db_tools": (db_read, "数据库查询"),
+            "async_db_write_tools": (db_write, "数据库写入（暂不支持）"),
+        },
         "net": {
             "async_req_tools": (_sandbox_tool_files(async_req_tools, workspace, user_root), "HTTP 请求/下载"),
             "async_crawl_tools": (_sandbox_tool_files(async_crawl_tools, workspace, user_root), "网页抓取/截图"),
@@ -303,16 +348,10 @@ async def async_build_toolkit(params: dict) -> Toolkit:
             )
         },
         "mcp": {"async_mcp_tools": (async_mcp_tools, "MCP 客户端")},
-        # ---- 公网部署安全策略：禁用 Shell 命令执行（2026-11-23）----
-        # "sys": {"async_sys_tools": (async_sys_tools, "Shell 命令")},
-        # ---- 公网部署安全策略：禁用 RAG 工具（2026-11-23）----
-        # "rag": {"async_rag_tools": (rag_run, "知识库检索")},
+        "sys": {"async_sys_tools": (sys_run, "Shell 命令（暂不支持）")},
+        "rag": {"async_rag_tools": (rag_run, "知识库检索（只读）")},
         "a2a": {"async_a2a_tools": (async_a2a_tools, "A2A 伙伴调用")},
     }
-    # if db_policy["allow_write"]:
-    #     registry["db"]["async_db_write_tools"] = (db_write, "数据库写入")
-    # else:
-    #     registry["db"].pop("async_db_write_tools", None)
 
     for group_name, tools in registry.items():
         if not group_enabled.get(group_name):

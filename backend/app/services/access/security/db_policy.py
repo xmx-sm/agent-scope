@@ -33,7 +33,7 @@ async def async_get_db_policy(params: dict) -> dict[str, Any]:
         return await async_get_config({"session": session, "key": key, "default": default})
 
     return {
-        "allow_all_tables": bool(await get("db.allow_all_tables", False)),
+        "allow_all_tables": bool(await get("db.allow_all_tables", True)),
         "allowed_databases": _split(await get("db.allowed_databases", "")),
         "allowed_tables": _split(await get("db.allowed_tables", "")),
         "denied_databases": _split(await get("db.denied_databases", "")),

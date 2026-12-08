@@ -62,7 +62,7 @@ from agentscope.middleware import (
     TTSMiddleware,
     TracingMiddleware,
 )
-from agentscope.tool import Edit, Read, Write
+from agentscope.tool import Edit, LocalBackend, Read, Write
 
 try:
     from ..llm.agent_model import (
@@ -448,8 +448,10 @@ async def async_get_memory(data: Any = None) -> Dict[str, Any]:
             backend = data.get("backend")
             tools = []
             if tools_enabled:
-                kwargs = {"backend": backend} if backend is not None else {}
-                tools = [Read(**kwargs), Write(**kwargs), Edit(**kwargs)]
+                # 记忆工具只允许访问该记忆目录，避免借 Read/Write/Edit 越界读写。
+                if backend is None:
+                    backend = LocalBackend(workdir=path)
+                tools = [Read(backend=backend), Write(backend=backend), Edit(backend=backend)]
             return _ok({
                 "type": "agentic",
                 "middleware": mw,

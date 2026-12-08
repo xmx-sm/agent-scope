@@ -145,7 +145,7 @@ CONFIG_DEFINITIONS: list[dict[str, Any]] = [
     {"key": "security.allow_agent_shell", "value": False, "label": "允许 AI 执行 Shell",
      "type": "bool", "group": "AI 安全", "description": "默认关闭；关闭时 sys 工具组不会挂载到 Agent"},
     # ── 数据库安全默认值 ────────────────────────────────────────
-    {"key": "db.allow_all_tables", "value": False, "label": "允许读取全部表",
+    {"key": "db.allow_all_tables", "value": True, "label": "允许读取全部表",
      "type": "bool", "group": "数据库安全", "description": "关闭时只允许下方可读表白名单中的表"},
     {"key": "db.allowed_databases", "value": "", "label": "默认可读库",
      "type": "string", "group": "数据库安全", "description": "逗号或换行分隔；空=不限制库"},
