@@ -52,6 +52,38 @@
 	.tag { display: inline-block; font-size: 11px; color: #7fb3ff; background: #101a2e; border: 1px solid #243a59; border-radius: 6px; padding: 1px 7px; margin-top: 10px; }
 	code { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 12px; color: #7fb3ff; }
 	.note { margin-top: 14px; padding: 14px 16px; border-left: 3px solid #3b82f6; background: rgba(59,130,246,.08); border-radius: 0 10px 10px 0; color: #9fb0c9; font-size: 13px; }
+	.layers { display: flex; flex-direction: column; gap: 10px; }
+	.layer {
+		display: grid; grid-template-columns: 130px 1fr; gap: 16px; align-items: center;
+		background: rgba(20,30,48,.72); border: 1px solid #223049;
+		border-radius: 12px; padding: 14px 18px;
+	}
+	.layer b { color: #fff; font-size: 13px; }
+	.layer span { color: #93a0b6; font-size: 13px; }
+	.layer.highlight { border-color: #31558a; background: rgba(37,99,235,.10); }
+	.flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+	.step {
+		position: relative; background: rgba(20,30,48,.72); border: 1px solid #223049;
+		border-radius: 12px; padding: 15px;
+	}
+	.step em {
+		display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center;
+		border-radius: 50%; background: #17294a; color: #7fb3ff; font-style: normal;
+		font-size: 12px; font-weight: 700; margin-bottom: 8px;
+	}
+	.step h3 { font-size: 14px; margin-bottom: 5px; }
+	.step p { font-size: 12.5px; color: #93a0b6; }
+	.split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+	@media (max-width: 720px) { .split { grid-template-columns: 1fr; } .layer { grid-template-columns: 1fr; gap: 4px; } }
+	.list { margin: 8px 0 0 18px; color: #93a0b6; font-size: 13px; }
+	.list li { margin: 4px 0; }
+	.shrink {
+		display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+		background: rgba(20,30,48,.72); border: 1px solid #223049; border-radius: 12px;
+		padding: 16px 18px; font-size: 13px; color: #a7b1c6;
+	}
+	.node { background: #101a2e; border: 1px solid #2a3c5c; border-radius: 8px; padding: 6px 10px; color: #dbe6f8; }
+	.arrow { color: #52e5c4; font-weight: 700; }
 	footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid #1c273a; color: #5d6b82; font-size: 12px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
 	a { color: #7fb3ff; }
 </style>
@@ -153,6 +185,122 @@
 		</div>
 		<div class="note">
 			当前版本更适合私有化单租户或专属托管部署。公网多租户共享 SaaS 还需要租户隔离、运行时沙箱、MFA、业务限流与统一出站代理。
+		</div>
+	</section>
+
+	<section>
+		<h2>架构范式</h2>
+		<div class="layers">
+			<div class="layer"><b>接入层</b><span>Vue 3 SPA · Nginx 子路径部署 · FastAPI REST / SSE · Bearer JWT</span></div>
+			<div class="layer"><b>编排层</b><span>Main Agent · SubAgent · Super Agent（1 主 + N 子会话）· Roundtable 圆桌接力</span></div>
+			<div class="layer highlight"><b>能力层</b><span>Toolkit · Skills · MCP · A2A · RAG / 知识库 · 长期记忆 · 定时任务 · 浏览器抓取</span></div>
+			<div class="layer"><b>治理层</b><span>IAM 页面权限 · AI 工具权限收缩 · 身份锁定 · 输入防护 · 输出脱敏 · 审批与审计</span></div>
+			<div class="layer"><b>存储层</b><span>PostgreSQL · SQLite / 向量库 · 用户工作区 · 子智能体独立记忆目录</span></div>
+		</div>
+		<div class="note">
+			设计原则：模型只负责“决定做什么”，服务端负责“允许做什么”。工具、身份、路径、数据库连接与出站地址都由服务端装配和校验。
+		</div>
+	</section>
+
+	<section>
+		<h2>Agent 逻辑闭环</h2>
+		<div class="flow">
+			<div class="step"><em>1</em><h3>理解意图</h3><p>识别用户目标、约束、是否需要外部资料或工具。</p></div>
+			<div class="step"><em>2</em><h3>制定计划</h3><p>拆解任务，决定自己完成、调用工具，还是委派子智能体。</p></div>
+			<div class="step"><em>3</em><h3>选择能力</h3><p>从已授权的工具 / Skills / MCP / A2A / 知识库中选择，不允许越权。</p></div>
+			<div class="step"><em>4</em><h3>执行观察</h3><p>调用工具，读取结果，处理失败、重试或换方案。</p></div>
+			<div class="step"><em>5</em><h3>反思记忆</h3><p>输出结论；长期任务写入记忆，临时任务结束即释放。</p></div>
+		</div>
+		<div class="note">
+			Agent 不是一次性问答，而是“计划 → 工具 → 观察 → 调整”的循环；多智能体只是把这个循环分发到不同角色上。
+		</div>
+	</section>
+
+	<section>
+		<h2>子智能体生命周期决策</h2>
+		<div class="split">
+			<div class="card">
+				<h3>什么时候创建</h3>
+				<p>没有可复用的能力，且任务边界清晰、适合独立上下文执行时，创建新的子智能体。</p>
+			</div>
+			<div class="card">
+				<h3>什么时候复用</h3>
+				<p>已有子智能体的描述、标签、工具与当前任务匹配时，优先复用，不重复造一个近似 Agent。</p>
+			</div>
+			<div class="card">
+				<h3>什么时候修改</h3>
+				<p>职责变化、工具增减、提示词调整时，更新同名子智能体，而不是新建一个“升级版”。</p>
+			</div>
+			<div class="card">
+				<h3>什么时候销毁</h3>
+				<p>临时任务完成、TTL 到期，或能力已被合并时删除；临时 Agent 由后台 worker 兜底清理。</p>
+			</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>工具权限收缩模型</h2>
+		<div class="shrink">
+			<span class="node">用户有效工具</span>
+			<span class="arrow">→</span>
+			<span class="node">主 Agent Toolkit</span>
+			<span class="arrow">→</span>
+			<span class="node">子 Agent 子集</span>
+			<span class="arrow">⊆</span>
+			<span>只能收缩，不能放开</span>
+		</div>
+		<ul class="list">
+			<li>子智能体工具必须存在于父 Toolkit，执行前再次校验。</li>
+			<li>AI 不能给自己或子智能体授予新工具、模型或 API Key。</li>
+			<li>Shell 执行、文件写入、数据库写入当前统一返回「暂不支持」。</li>
+			<li>RAG 存储目录与 Embedding 配置由服务端强制注入，模型不能改。</li>
+			<li>MCP / A2A / 模型地址做出站校验，路径穿越与 ZIP Slip 拦截。</li>
+		</ul>
+	</section>
+
+	<section>
+		<h2>典型协作模式</h2>
+		<div class="grid">
+			<div class="card">
+				<h3>单 Agent + 工具</h3>
+				<p>适合查询、抓取、发邮件、读知识库、生成报告等单线程任务。</p>
+			</div>
+			<div class="card">
+				<h3>主 Agent + 子 Agent</h3>
+				<p>主 Agent 负责规划和汇总，子 Agent 负责调研、写作、审查等独立子任务。</p>
+			</div>
+			<div class="card">
+				<h3>超级智能体</h3>
+				<p>1 个主会话长期维护多个子会话，适合持续项目、多人设分工与长期上下文。</p>
+			</div>
+			<div class="card">
+				<h3>圆桌论坛</h3>
+				<p>多个平级 Agent 按 @ 点名或顺序接力，最后由主持人汇总分歧与结论。</p>
+			</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>技术栈与部署</h2>
+		<div class="split">
+			<div class="card">
+				<h3>技术栈</h3>
+				<ul class="list">
+					<li>前端：Vue 3 · Vite · Element Plus · Pinia</li>
+					<li>后端：FastAPI · SQLAlchemy async · PostgreSQL</li>
+					<li>框架：AgentScope 多智能体运行时</li>
+					<li>流式：SSE · 断线续传 · 事件缓冲</li>
+					<li>部署：Nginx 子路径 + 独立后端进程</li>
+				</ul>
+			</div>
+			<div class="card">
+				<h3>部署形态</h3>
+				<ul class="list">
+					<li>私有化单租户：当前架构可直接使用</li>
+					<li>专属托管：一客户一实例 / 一数据库</li>
+					<li>公网共享 SaaS：需补租户隔离、沙箱、MFA、限流与统一出站代理</li>
+				</ul>
+			</div>
 		</div>
 	</section>
 
