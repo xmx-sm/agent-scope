@@ -11,6 +11,7 @@
 | [接口说明.md](./接口说明.md) | 前后端联调 / 新增接口前 | 全部 HTTP 接口、请求体、响应结构、错误码 |
 | [接口参考.md](./接口参考.md) | 查接口入参 / 出参 | 根据 OpenAPI 与冒烟测试生成的 170 个接口参考 |
 | [压力测试报告.md](./压力测试报告.md) | 评估接口稳定性 | 10 / 30 / 60 / 100 并发的成功率、状态码与延迟分位 |
+| [深度压力测试报告.md](./深度压力测试报告.md) | 评估高并发 / 写压力 / 恢复能力 | PostgreSQL 下 soak、spike 到 300、100% 写突发 |
 | [智能体对话.md](./智能体对话.md) | 改 Agent 对话 / 排查流式问题前 | 会话表、SSE 事件、模型配置、工具装配、安全边界、已知限制 |
 | [参数说明.md](./参数说明.md) | 改服务层 / 调服务函数前 | 字典传参约定、通用键、返回契约 |
 | [服务函数索引.md](./服务函数索引.md) | 查函数入参/功能 | **全部服务函数的路径、入参、功能说明**（自动生成） |
@@ -70,6 +71,14 @@ cd backend
 ```bash
 cd backend
 ../.venv/bin/python scripts/api_stress.py     # 生成 doc/api_stress_report.json 与 压力测试报告.md
+```
+
+深度压测（建议用独立 PostgreSQL 测试库）：
+
+```bash
+cd backend
+DATABASE_URL=postgresql+asyncpg://user:pass@127.0.0.1:5432/agent_scope_stress \
+  ../.venv/bin/python scripts/api_deep_stress.py
 ```
 
 关键约定：
