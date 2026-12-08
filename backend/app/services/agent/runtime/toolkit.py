@@ -419,9 +419,14 @@ async def async_build_toolkit(params: dict) -> Toolkit:
     async def rag_run(**kwargs):
         """知识库工具入口：写入、检索、删除、集合管理。"""
         data = dict(kwargs)
-        data.setdefault("rag_config", rag_service._rag_config(user.id, "default"))
+        # 安全边界：RAG 存储目录与 Embedding 配置必须由服务端注入，
+        # 不能接受模型传入的 rag_config / embedding，避免读写其它用户目录或 SSRF。
+        data["rag_config"] = rag_service._rag_config(user.id, "default")
+        data.pop("embedding_model", None)
         if rag_embedding is not None:
-            data.setdefault("embedding", rag_embedding)
+            data["embedding"] = rag_embedding
+        else:
+            data.pop("embedding", None)
         return await async_rag_tools(data)
 
     async def sys_run(**kwargs):

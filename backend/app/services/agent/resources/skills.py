@@ -49,12 +49,16 @@ async def async_list(params: dict) -> list[dict]:
 
 
 def _safe_extract(zip_path: Path, target: Path) -> None:
-    """内部辅助函数：_safe_extract。
-    参数：zip_path / target。
-    """
+    """安全解压 Skills ZIP，限制文件数、解压总大小并拦截路径穿越。"""
     target.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path) as archive:
-        for member in archive.infolist():
+        infos = archive.infolist()
+        if len(infos) > 2000:
+            raise ApiError("技能包文件数量过多（最多 2000 个）")
+        total_size = sum(int(item.file_size or 0) for item in infos)
+        if total_size > 100 * 1024 * 1024:
+            raise ApiError("技能包解压后不能超过 100MB")
+        for member in infos:
             name = member.filename.replace("\\", "/")
             if name.startswith("/") or ".." in Path(name).parts:
                 raise ApiError("压缩包包含非法路径")

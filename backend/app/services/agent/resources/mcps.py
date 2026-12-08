@@ -62,6 +62,13 @@ async def async_save(params: dict) -> dict:
         raise ApiError("HTTP MCP 需要填写 URL")
     if mcp_type == "stdio" and not str(data.get("command") or "").strip():
         raise ApiError("stdio MCP 需要填写 command")
+    if mcp_type == "http":
+        from app.services.agent.runtime.scope_bridge import ROOT  # noqa: F401
+        from scope.common.net_guard import check_url
+
+        allowed, reason = await check_url(str(data.get("url") or "").strip())
+        if not allowed:
+            raise ApiError(f"HTTP MCP URL 未通过出站安全校验：{reason}")
 
     row = None
     if data.get("id"):
