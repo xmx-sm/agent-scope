@@ -148,6 +148,12 @@ async def init_db() -> None:
                     "llm_config TEXT NOT NULL DEFAULT '{}'"
                 )
             )
+            await conn.execute(
+                text(
+                    "ALTER TABLE user_subagents ADD COLUMN IF NOT EXISTS "
+                    "memory_enabled BOOLEAN NOT NULL DEFAULT TRUE"
+                )
+            )
             for table in (
                 "user_subagents",
                 "user_agent_configs",

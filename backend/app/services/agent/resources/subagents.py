@@ -85,6 +85,9 @@ def _public(row: UserSubagent) -> dict:
         "tools": json.loads(row.tools or "[]"),
         "mode": row.mode,
         "is_active": row.is_active,
+        "memory_enabled": (
+            row.memory_enabled if row.memory_enabled is not None else True
+        ),
         "source": row.source or "user",
     }
 
@@ -164,6 +167,8 @@ async def async_save(params: dict) -> dict:
     row.tools = json.dumps(tools, ensure_ascii=False)
     row.mode = str(data.get("mode") or "auto")
     row.is_active = bool(data.get("is_active", True))
+    if "memory_enabled" in data:
+        row.memory_enabled = bool(data.get("memory_enabled"))
     await session.commit()
     await session.refresh(row)
     return _public(row)
@@ -204,6 +209,8 @@ def _spec_from_row(
     """把数据库行转换为 scope 委派 spec；工具按当前有效权限收缩。"""
     tools = shrink_tool_names(json.loads(row.tools or "[]"), enabled)
     overrides = _clean_llm(_load(row.llm_config))
+    row_memory = row.memory_enabled if row.memory_enabled is not None else True
+    memory_on = bool(memory_enabled and row_memory)
     spec = {
         "name": row.name,
         "description": row.description,
@@ -211,10 +218,10 @@ def _spec_from_row(
         "tools": tools,
         "mode": row.mode,
         "source": row.source or "user",
-        "memory_enabled": bool(memory_enabled),
+        "memory_enabled": memory_on,
     }
     # 子智能体长期记忆：每个子智能体独立目录，跨委派与跨会话保留。
-    if memory_enabled:
+    if memory_on:
         memory_path = (
             Path(ROOT)
             / "backend"

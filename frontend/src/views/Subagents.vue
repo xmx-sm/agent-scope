@@ -39,6 +39,11 @@
             <el-switch :model-value="row.is_active" @change="(checked) => toggle(row, checked)" />
           </template>
         </el-table-column>
+        <el-table-column label="记忆" width="80">
+          <template #default="{ row }">
+            <el-switch :model-value="row.memory_enabled" @change="(checked) => toggleMemory(row, checked)" />
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="140">
           <template #default="{ row }">
             <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
@@ -97,6 +102,10 @@
           </el-select>
         </el-form-item>
         <el-form-item label="启用"><el-switch v-model="form.is_active" /></el-form-item>
+        <el-form-item label="长期记忆">
+          <el-switch v-model="form.memory_enabled" />
+          <span class="muted memory-hint">仍受 Agent 设置中的全局长期记忆开关约束</span>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -146,7 +155,8 @@ function emptyForm() {
     llm_config: blankLlm(),
     tools: [],
     mode: 'auto',
-    is_active: true
+    is_active: true,
+    memory_enabled: true
   }
 }
 
@@ -184,7 +194,8 @@ function openEdit(row) {
     llm_config: { ...blankLlm(), ...(row.llm_config || {}) },
     tools: [...(row.tools || [])],
     mode: row.mode,
-    is_active: row.is_active
+    is_active: row.is_active,
+    memory_enabled: row.memory_enabled !== false
   })
   dialogVisible.value = true
 }
@@ -211,6 +222,15 @@ async function toggle(row, checked) {
   try {
     await api.post('/agent/subagents', { ...row, is_active: checked })
     row.is_active = checked
+  } catch {
+    /* ignore */
+  }
+}
+
+async function toggleMemory(row, checked) {
+  try {
+    await api.post('/agent/subagents', { ...row, memory_enabled: checked })
+    row.memory_enabled = checked
   } catch {
     /* ignore */
   }
@@ -244,6 +264,11 @@ onMounted(load)
 
 .tool-tag {
   margin-right: 4px;
+}
+
+.memory-hint {
+  margin-left: 8px;
+  font-size: 12px;
 }
 
 .form-grid {

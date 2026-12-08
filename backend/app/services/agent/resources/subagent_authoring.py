@@ -83,6 +83,7 @@ def build_subagent_authoring_group(params: dict) -> list[ToolGroup]:
         description: str = None,
         tools: list = None,
         mode: str = None,
+        memory_enabled: bool = None,
     ) -> dict:
         """创建或更新一个子智能体（同名覆盖）。
 
@@ -91,6 +92,7 @@ def build_subagent_authoring_group(params: dict) -> list[ToolGroup]:
         :param description: [选填] 能力描述，主智能体据此判断何时委派
         :param tools: [选填] 工具名列表，只能从当前可用工具中选择，不能越权
         :param mode: [选填] auto / blackbox / transparent
+        :param memory_enabled: [选填] 是否启用该子智能体的长期记忆（仍受全局记忆开关约束）
         :return: 统一信封
         """
         try:
@@ -119,20 +121,23 @@ def build_subagent_authoring_group(params: dict) -> list[ToolGroup]:
             user = await session.get(User, user_id)
             if user is None:
                 return _err("用户不存在或已失效")
+            save_data = {
+                "name": clean_name,
+                "description": desc,
+                "system_prompt": prompt,
+                "tools": selected,
+                "mode": clean_mode,
+                "is_active": True,
+                "source": "ai",
+            }
+            if memory_enabled is not None:
+                save_data["memory_enabled"] = bool(memory_enabled)
             try:
                 await async_save(
                     {
                         "session": session,
                         "user": user,
-                        "data": {
-                            "name": clean_name,
-                            "description": desc,
-                            "system_prompt": prompt,
-                            "tools": selected,
-                            "mode": clean_mode,
-                            "is_active": True,
-                            "source": "ai",
-                        },
+                        "data": save_data,
                     }
                 )
             except ApiError as exc:
@@ -157,6 +162,7 @@ def build_subagent_authoring_group(params: dict) -> list[ToolGroup]:
                 "tools": (spec or {}).get("tools") or [],
                 "mode": clean_mode,
                 "source": source,
+                "memory_enabled": bool((spec or {}).get("memory_enabled")),
             },
             f"子智能体已保存（来源：{'AI' if source == 'ai' else '用户'}）",
         )
@@ -216,6 +222,10 @@ def build_subagent_authoring_group(params: dict) -> list[ToolGroup]:
                     "type": "string",
                     "enum": list(_VALID_MODES),
                     "description": "执行模式",
+                },
+                "memory_enabled": {
+                    "type": "boolean",
+                    "description": "是否启用该子智能体的长期记忆（仍受全局记忆开关约束）",
                 },
             },
             "required": ["name", "system_prompt"],

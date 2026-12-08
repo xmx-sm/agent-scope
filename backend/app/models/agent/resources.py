@@ -57,5 +57,6 @@ class UserSubagent(Base):
     tools: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     mode: Mapped[str] = mapped_column(String(20), nullable=False, default="auto")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    memory_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     source: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

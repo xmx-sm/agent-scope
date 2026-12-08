@@ -77,11 +77,16 @@ def test_subagent_spec_carries_memory_when_enabled():
         tools="[]",
         mode="auto",
         source="user",
+        memory_enabled=True,
     )
     spec = _spec_from_row(row, set(), {}, memory_enabled=True)
     assert spec["memory_enabled"] is True
     assert spec["memory"]["path"].endswith("/subagents/sid/memory")
     assert spec["memory"]["create_dir"] is True
+    row.memory_enabled = False
+    off = _spec_from_row(row, set(), {}, memory_enabled=True)
+    assert off["memory_enabled"] is False
+    assert "memory" not in off
 
 
 def test_self_service_groups_only_include_enabled_tools():

@@ -29,6 +29,7 @@ class SubagentSaveIn(BaseModel):
     tools: list[str] = Field(default_factory=list)
     mode: str = "auto"
     is_active: bool = True
+    memory_enabled: bool = True
 
 
 class MemoryToggleIn(BaseModel):
