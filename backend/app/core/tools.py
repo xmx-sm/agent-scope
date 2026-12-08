@@ -80,6 +80,48 @@ TOOL_GROUPS: list[dict] = [
             {"name": "async_a2a_tools", "label": "伙伴调用", "description": "列出/调用 A2A 伙伴"},
         ],
     },
+    {
+        "name": "subagent",
+        "label": "子智能体",
+        "description": "让 AI 自行创建 / 删除子智能体；可用工具只能收缩",
+        "tools": [
+            {"name": "subagent_create", "label": "创建子智能体", "description": "创建或更新子智能体"},
+            {"name": "subagent_delete", "label": "删除子智能体", "description": "删除已创建的子智能体"},
+        ],
+    },
+    {
+        "name": "credential",
+        "label": "凭证配置",
+        "description": "让 AI 配置个人模型 / 邮箱凭证；只写不回显明文",
+        "tools": [
+            {"name": "credential_view", "label": "查看凭证", "description": "查看脱敏后的凭证配置"},
+            {"name": "credential_model", "label": "配置模型", "description": "配置个人对话模型与 API Key"},
+            {"name": "credential_email", "label": "配置邮箱", "description": "配置个人 SMTP / IMAP 凭证"},
+            {"name": "credential_reset", "label": "重置凭证", "description": "恢复凭证为系统默认"},
+        ],
+    },
+    {
+        "name": "automation",
+        "label": "定时任务",
+        "description": "让 AI 创建、启停、执行、删除定时任务",
+        "tools": [
+            {"name": "automation_list", "label": "任务列表", "description": "列出定时任务"},
+            {"name": "automation_create", "label": "创建任务", "description": "创建或更新定时任务"},
+            {"name": "automation_toggle", "label": "启停任务", "description": "启用或停用定时任务"},
+            {"name": "automation_run", "label": "立即执行", "description": "立即执行一次定时任务"},
+            {"name": "automation_delete", "label": "删除任务", "description": "删除定时任务"},
+        ],
+    },
+    {
+        "name": "a2a_config",
+        "label": "A2A 配置",
+        "description": "让 AI 配置 A2A 伙伴；不能为伙伴开启工具执行",
+        "tools": [
+            {"name": "a2a_peer_list", "label": "伙伴列表", "description": "列出 A2A 伙伴"},
+            {"name": "a2a_peer_save", "label": "保存伙伴", "description": "创建或更新 A2A 伙伴"},
+            {"name": "a2a_peer_delete", "label": "删除伙伴", "description": "删除 A2A 伙伴"},
+        ],
+    },
     # ---- 公网部署安全策略：禁用知识库工具（2026-11-23）----
     # RAG 工具可写入/删除知识库数据，公网部署默认不开放。
     # {

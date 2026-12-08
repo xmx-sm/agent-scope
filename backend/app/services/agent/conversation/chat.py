@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import AsyncGenerator
+from typing import Any, AsyncGenerator
 
 from sqlalchemy import select
 
@@ -54,6 +54,24 @@ def _llm_from_config(cfg: dict) -> dict:
         "video_support": bool(cfg.get("video_support")),
         "video_fps": float(cfg.get("video_fps") or 0) or None,
     }
+
+
+def _enabled_tools(view: dict, tool_filter: Any = None) -> set[str]:
+    """从工具权限视图中取出当前启用且未被成员级过滤的工具名。"""
+    pairs = {
+        (group["name"], tool["name"])
+        for group in view.get("groups", [])
+        for tool in group.get("tools", [])
+        if tool.get("enabled")
+    }
+    if tool_filter is not None:
+        filters = {str(item or "") for item in tool_filter}
+        pairs = {
+            (group, tool)
+            for group, tool in pairs
+            if group in filters or f"{group}:{tool}" in filters
+        }
+    return {tool for _group, tool in pairs}
 
 
 async def _load_llm(session, user: User, override: dict | None = None) -> tuple[dict, str, bool]:
@@ -280,7 +298,7 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
                 await async_subagent_specs({"session": session, "user": user})
                 if tools_enabled else []
             )
-            if subagent_specs:
+            if tools_enabled:
                 from scope.agent.delegate import register_delegate_tool
 
                 await register_delegate_tool(
@@ -289,6 +307,64 @@ async def async_stream_chat(params: dict) -> AsyncGenerator[str, None]:
                     subagents=subagent_specs,
                     owner=user.id,
                     register_task_tool=True,
+                )
+                # 让 AI 自行创建子智能体：可选工具只能是当前主智能体已装配的工具，
+                # 且必须属于工具目录（只能收缩，不能放开）。
+                from app.services.access.tools.evaluate import async_tool_view
+                from app.services.agent.resources.subagent_authoring import (
+                    build_subagent_authoring_group,
+                )
+                from app.services.agent.resources.subagents import catalog_tool_names
+
+                view = await async_tool_view({"session": session, "user": user})
+                enabled_tools = _enabled_tools(
+                    view, params.get("toolkit_tool_filter")
+                )
+                enabled_actions = {
+                    action
+                    for action, tool_name in (
+                        ("create", "subagent_create"),
+                        ("delete", "subagent_delete"),
+                    )
+                    if tool_name in enabled_tools
+                }
+                if enabled_actions:
+                    available_tools = {
+                        str(getattr(tool, "name", "") or "")
+                        for group in toolkit.tool_groups
+                        for tool in (group.tools or [])
+                    }
+                    toolkit.tool_groups.extend(
+                        build_subagent_authoring_group(
+                            {
+                                "user_id": user.id,
+                                "subagent_specs": subagent_specs,
+                                "allowed_tools": available_tools & catalog_tool_names(),
+                                "actions": enabled_actions,
+                            }
+                        )
+                    )
+                # 凭证与定时任务：独立权限组，可在 AI 工具权限中收紧。
+                from app.services.agent.resources.self_service_tools import (
+                    build_a2a_config_group,
+                    build_automation_group,
+                    build_credential_group,
+                )
+
+                toolkit.tool_groups.extend(
+                    build_credential_group(
+                        {"user_id": user.id, "tools": enabled_tools}
+                    )
+                )
+                toolkit.tool_groups.extend(
+                    build_automation_group(
+                        {"user_id": user.id, "tools": enabled_tools}
+                    )
+                )
+                toolkit.tool_groups.extend(
+                    build_a2a_config_group(
+                        {"user_id": user.id, "tools": enabled_tools}
+                    )
                 )
             skill_dirs = (
                 await async_active_dirs({"session": session, "user": user})

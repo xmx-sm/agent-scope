@@ -21,6 +21,9 @@ spec 全部由调用方传入（不内置模板）：
     }
 
 本文件只做校验和解析，不创建 Agent；实际执行在 ``delegate.py``。
+
+工具权限遵循**只能收缩**：调用方传入 ``parent_toolkit`` 时，spec 里的字符串
+工具名必须来自父 Toolkit，直接复用父级工具对象，找不到即拒绝。
 """
 
 from __future__ import annotations
@@ -97,15 +100,46 @@ def _load_tool(name: str) -> Any:
     return getattr(mod, attr)
 
 
-def resolve_tools(tools: Any) -> List[Any]:
-    """把 spec.tools 解析成函数 / ToolBase 列表。"""
+def _parent_tool_map(parent_toolkit: Optional[Toolkit]) -> Dict[str, Any]:
+    """收集父 Toolkit 中所有工具名 -> 工具对象。"""
+    result: Dict[str, Any] = {}
+    if parent_toolkit is None:
+        return result
+    for group in getattr(parent_toolkit, "tool_groups", []) or []:
+        for tool in getattr(group, "tools", []) or []:
+            name = str(getattr(tool, "name", "") or "")
+            if name and name not in result:
+                result[name] = tool
+    return result
+
+
+def resolve_tools(
+    tools: Any,
+    parent_toolkit: Optional[Toolkit] = None,
+) -> List[Any]:
+    """把 spec.tools 解析成函数 / ToolBase 列表。
+
+    传入 ``parent_toolkit`` 时启用**只能收缩**语义：
+    字符串工具名必须能在父 Toolkit 中找到，直接复用父级工具对象
+    （保留沙箱包装与身份注入），找不到直接拒绝，绝不自行加载原始工具。
+    未传 ``parent_toolkit`` 时保留旧行为，按内置映射加载。
+    """
     if tools is None:
         return []
     if not isinstance(tools, list):
         raise ValueError("subagent.tools 必须是列表")
+    parent_tools = _parent_tool_map(parent_toolkit)
+    strict = parent_toolkit is not None
     result: List[Any] = []
     for item in tools:
         if isinstance(item, str):
+            if strict:
+                tool = parent_tools.get(item)
+                if tool is None:
+                    raise ValueError(
+                        f"工具 {item} 不在父智能体可用范围内（子智能体工具只能收缩）")
+                result.append(tool)
+                continue
             if item not in _TOOL_IMPORTS:
                 raise ValueError(
                     f"未定义的工具名: {item}，支持: {', '.join(sorted(_TOOL_IMPORTS))}")
@@ -138,6 +172,9 @@ async def async_get_subagents(data: dict = None) -> Dict[str, Any]:
         return _ok([], "未配置子智能体，返回空列表")
     if not isinstance(raw, list):
         return _err("subagents 必须是列表", fn)
+    parent_toolkit = data.get("parent_toolkit")
+    if parent_toolkit is not None and not isinstance(parent_toolkit, Toolkit):
+        return _err("parent_toolkit 必须是 Toolkit", fn)
 
     try:
         result: List[Dict[str, Any]] = []
@@ -164,7 +201,8 @@ async def async_get_subagents(data: dict = None) -> Dict[str, Any]:
             spec["name"] = name
             spec["description"] = str(item.get("description") or name)
             spec["system_prompt"] = system_prompt
-            spec["tools"] = resolve_tools(item.get("tools"))
+            spec["tools"] = resolve_tools(
+                item.get("tools"), parent_toolkit=parent_toolkit)
             spec["mode"] = mode
             spec["background"] = bool(item.get("background", False))
             if spec.get("llm") is not None and not isinstance(spec["llm"], dict):
@@ -377,7 +415,8 @@ def build_subagent_toolkit(
         return Toolkit()
 
     basic_tools = normalize_tools(
-        resolve_tools(tools_cfg) if tools_cfg else [], defaults,
+        resolve_tools(tools_cfg, parent_toolkit=parent_toolkit) if tools_cfg else [],
+        defaults,
         wrap_permissioned=wrap_permissioned)
     basic_tools = _filter_tools(basic_tools, allow_set, deny_set)
 
@@ -395,14 +434,16 @@ def build_subagent_toolkit(
             if item.get("tools"):
                 basic_tools.extend(_filter_tools(
                     normalize_tools(
-                        resolve_tools(item["tools"]), defaults,
+                        resolve_tools(item["tools"], parent_toolkit=parent_toolkit),
+                        defaults,
                         wrap_permissioned=wrap_permissioned),
                     allow_set, deny_set))
             continue
 
         if "tools" in item:
             group_tools = normalize_tools(
-                resolve_tools(item.get("tools")), defaults,
+                resolve_tools(item.get("tools"), parent_toolkit=parent_toolkit),
+                defaults,
                 wrap_permissioned=wrap_permissioned)
         elif name in parent_map:
             group_tools = list(parent_map[name].tools)

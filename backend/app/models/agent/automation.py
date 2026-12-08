@@ -31,6 +31,7 @@ class UserScheduledJob(Base):
     last_error: Mapped[str] = mapped_column(Text, nullable=False, default="")
     last_conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     run_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now

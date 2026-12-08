@@ -124,6 +124,7 @@ async def async_view(params: dict) -> dict[str, Any]:
     return {
         "category": category,
         "use_default": use_default,
+        "source": (record.source if record is not None else "user"),
         "system": _mask(category, system),
         "user": _mask(category, user_cfg),
         "effective": _mask(category, effective),
@@ -181,6 +182,7 @@ async def async_save(params: dict) -> dict[str, Any]:
             elif not str(config.get("host") or "").strip():
                 raise ApiError("自定义数据库配置必须填写主机")
         record.config_data = json.dumps(config, ensure_ascii=False)
+    record.source = "ai" if str(data.get("source") or "") == "ai" else "user"
     await session.commit()
     return await async_view(
         {"session": session, "user_id": user.id, "category": category}
@@ -198,6 +200,7 @@ async def async_reset(params: dict) -> dict[str, Any]:
     record = await _get_row(session, user.id, category)
     if record is not None:
         record.use_default = True
+        record.source = "ai" if str(params.get("source") or "") == "ai" else "user"
         await session.commit()
     return await async_view(
         {"session": session, "user_id": user.id, "category": category}

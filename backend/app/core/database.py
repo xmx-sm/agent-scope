@@ -148,6 +148,19 @@ async def init_db() -> None:
                     "llm_config TEXT NOT NULL DEFAULT '{}'"
                 )
             )
+            for table in (
+                "user_subagents",
+                "user_agent_configs",
+                "user_tool_configs",
+                "user_scheduled_jobs",
+                "a2a_peers",
+            ):
+                await conn.execute(
+                    text(
+                        f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS "
+                        "source VARCHAR(20) NOT NULL DEFAULT 'user'"
+                    )
+                )
             await conn.execute(
                 text(
                     "ALTER TABLE a2a_peers ADD COLUMN IF NOT EXISTS "

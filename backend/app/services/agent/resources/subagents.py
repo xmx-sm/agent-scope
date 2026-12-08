@@ -12,11 +12,39 @@ from app.services.access.tools.evaluate import async_tool_view
 from app.services.agent.config.user_config import async_effective
 from app.utils.mask import SENTINEL, mask_secret
 
-_ALLOWED = {item["tool"] for item in all_items()}
+_SYSTEM_TOOLS = frozenset({
+    "subagent_create", "subagent_delete",
+    "credential_view", "credential_model", "credential_email", "credential_reset",
+    "automation_list", "automation_create", "automation_toggle",
+    "automation_run", "automation_delete",
+    "a2a_peer_list", "a2a_peer_save", "a2a_peer_delete",
+})
+_ALLOWED = {item["tool"] for item in all_items()} - _SYSTEM_TOOLS
 LLM_FIELDS = (
     "provider", "base_url", "api_key", "model", "temperature", "max_tokens",
     "context_window", "stream", "think", "thinking_budget", "reasoning_effort",
 )
+# 单个用户最多可创建的子智能体数量（含 AI 自动创建），防止无限膨胀。
+MAX_SUBAGENTS = 50
+
+
+def catalog_tool_names() -> set[str]:
+    """返回工具目录中所有可配置给子智能体的工具名。"""
+    return set(_ALLOWED)
+
+
+def shrink_tool_names(requested, allowed) -> list[str]:
+    """按允许集合收缩工具名；只保留交集，顺序去重。"""
+    allow = set(allowed or ())
+    result: list[str] = []
+    seen: set[str] = set()
+    for item in requested or []:
+        name = str(item or "").strip()
+        if not name or name in seen or name not in allow:
+            continue
+        seen.add(name)
+        result.append(name)
+    return result
 
 
 def _load(raw) -> dict:
@@ -54,6 +82,7 @@ def _public(row: UserSubagent) -> dict:
         "tools": json.loads(row.tools or "[]"),
         "mode": row.mode,
         "is_active": row.is_active,
+        "source": row.source or "user",
     }
 
 
@@ -100,7 +129,15 @@ async def async_save(params: dict) -> dict:
             )
         ).scalar_one_or_none()
     if row is None:
+        total = (
+            await session.execute(
+                select(UserSubagent.id).where(UserSubagent.user_id == user.id)
+            )
+        ).scalars().all()
+        if len(total) >= MAX_SUBAGENTS:
+            raise ApiError(f"子智能体数量已达上限（{MAX_SUBAGENTS}），请先删除不用的")
         row = UserSubagent(user_id=user.id, name=name)
+        row.source = "ai" if str(data.get("source") or "") == "ai" else "user"
         session.add(row)
     row.name = name
     row.description = str(data.get("description") or "")[:500]
@@ -143,6 +180,24 @@ async def async_delete(params: dict) -> None:
     await session.commit()
 
 
+def _spec_from_row(row: UserSubagent, enabled: set[str], base_llm: dict) -> dict:
+    """把数据库行转换为 scope 委派 spec；工具按当前有效权限收缩。"""
+    tools = shrink_tool_names(json.loads(row.tools or "[]"), enabled)
+    overrides = _clean_llm(_load(row.llm_config))
+    spec = {
+        "name": row.name,
+        "description": row.description,
+        "system_prompt": row.system_prompt,
+        "tools": tools,
+        "mode": row.mode,
+        "source": row.source or "user",
+    }
+    # 子智能体配置了模型覆盖时，与个人 Agent 配置合并；未配置则交给 default_llm。
+    if overrides:
+        spec["llm"] = {**base_llm, **overrides}
+    return spec
+
+
 async def async_specs(params: dict) -> list[dict]:
     """返回可用于 scope 委派的 spec 列表，工具按用户有效权限过滤。"""
     session: AsyncSession = params["session"]
@@ -168,19 +223,4 @@ async def async_specs(params: dict) -> list[dict]:
         key: base.get(key) for key in LLM_FIELDS
         if base.get(key) not in (None, "")
     }
-    result = []
-    for row in rows:
-        tools = [name for name in json.loads(row.tools or "[]") if name in enabled]
-        overrides = _clean_llm(_load(row.llm_config))
-        spec = {
-            "name": row.name,
-            "description": row.description,
-            "system_prompt": row.system_prompt,
-            "tools": tools,
-            "mode": row.mode,
-        }
-        # 子智能体配置了模型覆盖时，与个人 Agent 配置合并；未配置则交给 default_llm。
-        if overrides:
-            spec["llm"] = {**base_llm, **overrides}
-        result.append(spec)
-    return result
+    return [_spec_from_row(row, enabled, base_llm) for row in rows]

@@ -502,7 +502,8 @@ async def async_run_subagent(data: dict = None) -> Dict[str, Any]:
         raw_specs = data.get("subagents")
         if raw_specs in (None, "", []):
             return _err(f"未配置子智能体，无法委派: {subagent}", fn)
-        specs_r = await async_get_subagents({"subagents": raw_specs})
+        specs_r = await async_get_subagents(
+            {"subagents": raw_specs, "parent_toolkit": data.get("parent_toolkit")})
         if specs_r.get("code") != 200:
             return specs_r
         specs = specs_r["data"]
@@ -698,7 +699,10 @@ async def register_delegate_tool(
             desc = str(s.get("description") or "").strip()
             catalog.append(f"- {s['name']}" + (f"：{desc}" if desc else ""))
     catalog_text = ("当前可用的子智能体目录（subagent 只能取以下名字）：\n"
-                    + "\n".join(catalog)) if catalog else "当前没有已配置的子智能体。"
+                    + "\n".join(catalog)) if catalog else (
+        "当前没有预置子智能体；如已用 subagent_create 创建，"
+        "请先调用 subagent_list 查看最新目录。")
+    catalog_text += "\n子智能体目录会随会话变化，委派前可先调用 subagent_list 查看最新列表。"
 
     async def _delegate(subagent: str = None, task: str = None,
                         mode: str = None, background: bool = None) -> dict:
@@ -746,7 +750,9 @@ async def register_delegate_tool(
         items = [{
             "name": s.get("name"),
             "description": s.get("description"),
+            "tools": list(s.get("tools") or []),
             "mode": s.get("mode") or "auto",
+            "source": s.get("source") or "user",
             "background": bool(s.get("background")),
         } for s in (subagents or []) if isinstance(s, dict) and s.get("name")]
         return _ok(items, f"共 {len(items)} 个子智能体" if items else "当前没有已配置的子智能体")

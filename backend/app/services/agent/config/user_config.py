@@ -114,6 +114,7 @@ async def async_view(params: dict) -> dict[str, Any]:
     }
     return {
         "source": effective["source"],
+        "writer": (row.source if row is not None else "user"),
         "use_system_default": row.use_system_default if row else True,
         "effective": {**effective, "api_key": mask_secret(effective["api_key"]),
                       "system_prompt": effective["system_prompt"]},
@@ -161,6 +162,7 @@ async def async_save(params: dict) -> dict[str, Any]:
         row.thinking_budget = int(data.get("thinking_budget", 0) or 0)
         row.reasoning_effort = str(data.get("reasoning_effort") or "medium")
         row.system_prompt = str(data.get("system_prompt") or "")
+    row.source = "ai" if str(data.get("source") or "") == "ai" else "user"
     await session.commit()
     return await async_view({"session": session, "user": user})
 
@@ -176,6 +178,7 @@ async def async_reset(params: dict) -> dict[str, Any]:
     if row is not None:
         row.use_system_default = True
         row.memory_configured = False
+        row.source = "ai" if str(params.get("source") or "") == "ai" else "user"
         await session.commit()
     return await async_view({"session": session, "user": user})
 

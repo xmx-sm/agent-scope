@@ -6,6 +6,14 @@
     <el-tabs v-model="activeTab" @tab-change="load">
       <el-tab-pane label="邮箱" name="email">
         <div class="panel" v-loading="loading">
+          <el-alert
+            v-if="view.source === 'ai'"
+            type="warning"
+            :closable="false"
+            show-icon
+            class="ai-notice"
+            title="当前工具配置最近由 AI 修改，请确认服务器、账号与密钥是否正确。"
+          />
           <el-radio-group v-model="useDefault" class="mode-switch">
             <el-radio-button :value="true">使用系统默认</el-radio-button>
             <el-radio-button :value="false">自定义配置</el-radio-button>
@@ -44,6 +52,14 @@
 
       <el-tab-pane label="数据库" name="db">
         <div class="panel" v-loading="loading">
+          <el-alert
+            v-if="view.source === 'ai'"
+            type="warning"
+            :closable="false"
+            show-icon
+            class="ai-notice"
+            title="当前工具配置最近由 AI 修改，请确认服务器、账号与密钥是否正确。"
+          />
           <el-radio-group v-model="useDefault" class="mode-switch">
             <el-radio-button :value="true">使用系统默认</el-radio-button>
             <el-radio-button :value="false">自定义配置</el-radio-button>
@@ -88,6 +104,14 @@
 
       <el-tab-pane label="Embedding" name="embedding">
         <div class="panel" v-loading="loading">
+          <el-alert
+            v-if="view.source === 'ai'"
+            type="warning"
+            :closable="false"
+            show-icon
+            class="ai-notice"
+            title="当前工具配置最近由 AI 修改，请确认服务器、账号与密钥是否正确。"
+          />
           <el-radio-group v-model="useDefault" class="mode-switch">
             <el-radio-button :value="true">使用系统默认</el-radio-button>
             <el-radio-button :value="false">自定义配置</el-radio-button>
@@ -406,5 +430,9 @@ async function copyWorkspace() {
 .workspace-box p {
   margin: 0;
   font-size: 12px;
+}
+
+.ai-notice {
+  margin-bottom: 12px;
 }
 </style>

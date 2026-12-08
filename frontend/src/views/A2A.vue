@@ -13,6 +13,13 @@
       </div>
       <el-table :data="peers" size="small" stripe>
         <el-table-column prop="name" label="名称" min-width="130" />
+        <el-table-column label="来源" width="100">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.source === 'ai' ? 'warning' : 'info'" effect="plain">
+              {{ row.source === 'ai' ? 'AI 创建' : '手动创建' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="direction" label="方向" width="90" />
         <el-table-column prop="endpoint" label="Endpoint" min-width="200" show-overflow-tooltip />
         <el-table-column label="工具" width="80">

@@ -13,6 +13,13 @@
 
       <el-table :data="items" size="small" stripe>
         <el-table-column prop="name" label="名称" min-width="130" />
+        <el-table-column label="来源" width="100">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.source === 'ai' ? 'warning' : 'info'" effect="plain">
+              {{ row.source === 'ai' ? 'AI 创建' : '手动创建' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="description" label="描述" min-width="180" />
         <el-table-column label="模型" min-width="140">
           <template #default="{ row }">
@@ -151,7 +158,9 @@ async function load() {
       api.get('/tools/catalog')
     ])
     items.value = list
-    toolOptions.value = catalog.flatMap((group) => group.tools || [])
+    toolOptions.value = catalog
+      .filter((group) => group.name !== 'subagent')
+      .flatMap((group) => group.tools || [])
   } catch {
     /* ignore */
   } finally {

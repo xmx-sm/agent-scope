@@ -172,6 +172,7 @@ def _public(row: UserScheduledJob) -> dict:
         "schedule_mode": row.schedule_mode,
         "calendar_rule": rule or None,
         "calendar_summary": _summary(rule) if row.schedule_mode == "calendar" and rule else None,
+        "source": row.source or "user",
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
 
@@ -241,6 +242,7 @@ async def async_save(params: dict) -> dict:
         if count >= MAX_JOBS:
             raise ApiError(f"每人最多 {MAX_JOBS} 个定时任务")
         row = UserScheduledJob(user_id=user_id)
+        row.source = "ai" if str(data.get("source") or "") == "ai" else "user"
         session.add(row)
     name = str(data.get("name") or "").strip()
     instruction = str(data.get("instruction") or "").strip()

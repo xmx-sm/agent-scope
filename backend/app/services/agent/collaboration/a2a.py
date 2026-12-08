@@ -54,6 +54,7 @@ def _public(row: A2APeer) -> dict:
         "max_calls_per_day": row.max_calls_per_day,
         "timeout_seconds": row.timeout_seconds,
         "is_active": row.is_active,
+        "source": row.source or "user",
         "has_key": bool(row.api_key),
         "api_key": SENTINEL if row.api_key else "",
         "created_at": row.created_at.isoformat() if row.created_at else None,
@@ -122,6 +123,7 @@ async def async_save_peer(params: dict) -> dict:
         if exists:
             raise ApiError("伙伴名称已存在")
         row = A2APeer(owner_user_id=user.id, name=name, api_key=_new_key())
+        row.source = "ai" if str(data.get("source") or "") == "ai" else "user"
         session.add(row)
     row.name = name
     row.description = str(data.get("description") or "")[:500]

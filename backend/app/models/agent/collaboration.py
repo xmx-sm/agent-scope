@@ -71,6 +71,7 @@ class A2APeer(Base):
     max_calls_per_day: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
     timeout_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=120)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now

@@ -4,6 +4,14 @@
     <p class="page-desc">默认跟随系统 Agent 配置；也可以为自己的账号单独设置模型与提示词</p>
 
     <div class="panel" v-loading="loading">
+      <el-alert
+        v-if="view.writer === 'ai'"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="ai-notice"
+        title="该账号的模型配置最近由 AI 修改，请确认模型、API 地址与密钥是否正确。"
+      />
       <el-radio-group v-model="useDefault" class="mode-switch">
         <el-radio-button :value="true">跟随系统默认</el-radio-button>
         <el-radio-button :value="false">自定义配置</el-radio-button>
@@ -322,5 +330,9 @@ onMounted(load)
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.ai-notice {
+  margin-bottom: 12px;
 }
 </style>
