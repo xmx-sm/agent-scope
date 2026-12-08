@@ -2,52 +2,38 @@
   "api": "https://x-world.site/agent_scope/api",
   "frontend": "https://x-world.site/agent_scope/",
   "server": "nginx",
-  "notes": [
-    "504 为 Nginx / 网关超时，不是后端 5xx JSON",
-    "100 并发读压测中静态首页 /agent_scope/ 也出现 504，说明瓶颈不止在业务数据库",
-    "测试期间只在生产创建 stress_probe_auto 子智能体与 stress_probe_auto.md 记忆文件，结束后已清理"
-  ],
-  "runs": [
-    {
-      "name": "mixed_5pct_write",
-      "duration_seconds": 8.0,
-      "phases": [
-        {"concurrency": 10, "requests": 633, "rps": 79.12, "success_rate": 100.0, "status_counts": {"200": 633}, "transport_errors": 0, "latency_ms": {"p50": 126.69, "p95": 148.76, "p99": 206.26, "max": 239.95}},
-        {"concurrency": 30, "requests": 1640, "rps": 205.0, "success_rate": 100.0, "status_counts": {"200": 1640}, "transport_errors": 0, "latency_ms": {"p50": 127.13, "p95": 361.09, "p99": 504.48, "max": 2063.85}},
-        {"concurrency": 60, "requests": 1302, "rps": 162.75, "success_rate": 99.69, "status_counts": {"200": 1298, "504": 2}, "transport_errors": 2, "latency_ms": {"p50": 138.1, "p95": 1284.49, "p99": 2219.92, "max": 8016.16}}
-      ]
-    },
-    {
-      "name": "read_only_60_100",
-      "duration_seconds": 8.0,
-      "phases": [
-        {"concurrency": 60, "requests": 1859, "rps": 232.38, "success_rate": 100.0, "status_counts": {"200": 1859}, "transport_errors": 0, "latency_ms": {"p50": 137.95, "p95": 647.46, "p99": 1237.63, "max": 8047.29}},
-        {"concurrency": 100, "requests": 1233, "rps": 154.12, "success_rate": 94.32, "status_counts": {"200": 1163, "504": 35}, "transport_errors": 35, "latency_ms": {"p50": 196.85, "p95": 3207.69, "p99": 5041.7, "max": 5050.96}}
-      ]
-    },
-    {
-      "name": "read_only_70_80",
-      "duration_seconds": 5.0,
-      "phases": [
-        {"concurrency": 70, "requests": 1233, "rps": 246.6, "success_rate": 100.0, "status_counts": {"200": 1233}, "transport_errors": 0, "latency_ms": {"p50": 143.69, "p95": 761.53, "p99": 1378.93, "max": 8497.12}},
-        {"concurrency": 80, "requests": 793, "rps": 158.6, "success_rate": 99.75, "status_counts": {"200": 791, "504": 1}, "transport_errors": 1, "latency_ms": {"p50": 157.64, "p95": 2175.72, "p99": 3454.72, "max": 5038.66}}
-      ]
-    }
-  ],
-  "write_burst": {
-    "concurrency": 30,
-    "duration_seconds": 8.0,
-    "requests": 944,
-    "rps": 118.0,
-    "success_rate": 100.0,
-    "status_counts": {"200": 944},
-    "transport_errors": 0,
-    "latency_ms": {"p50": 131.78, "p95": 1136.77, "p99": 1244.47, "max": 3215.75}
+  "root_cause": "Nginx/网关/上游连接处理或服务器容量；/health 无数据库访问，100 并发仍出现 504",
+  "timeout_seconds": 5.0,
+  "runs": {
+    "mixed_5pct_write": [
+      {"concurrency": 10, "requests": 633, "rps": 79.12, "success_rate": 100.0, "status_counts": {"200": 633}, "latency_ms": {"p50": 126.69, "p95": 148.76, "p99": 206.26, "max": 239.95}},
+      {"concurrency": 30, "requests": 1640, "rps": 205.0, "success_rate": 100.0, "status_counts": {"200": 1640}, "latency_ms": {"p50": 127.13, "p95": 361.09, "p99": 504.48, "max": 2063.85}},
+      {"concurrency": 60, "requests": 1302, "rps": 162.75, "success_rate": 99.69, "status_counts": {"200": 1298, "504": 2}, "latency_ms": {"p50": 138.1, "p95": 1284.49, "p99": 2219.92, "max": 8016.16}}
+    ],
+    "read_only_8s": [
+      {"concurrency": 60, "requests": 1859, "rps": 232.38, "success_rate": 100.0, "status_counts": {"200": 1859}, "latency_ms": {"p50": 137.95, "p95": 647.46, "p99": 1237.63, "max": 8047.29}},
+      {"concurrency": 100, "requests": 1233, "rps": 154.12, "success_rate": 94.32, "status_counts": {"200": 1163, "504": 35}, "latency_ms": {"p50": 196.85, "p95": 3207.69, "p99": 5041.7, "max": 5050.96}}
+    ],
+    "read_only_20s": [
+      {"concurrency": 50, "requests": 3311, "rps": 165.55, "success_rate": 99.88, "status_counts": {"200": 3307, "504": 2}, "latency_ms": {"p50": 132.07, "p95": 1155.19, "p99": 2184.74, "max": 5038.47}},
+      {"concurrency": 70, "requests": 3288, "rps": 164.4, "success_rate": 99.33, "status_counts": {"200": 3266, "504": 22}}
+    ],
+    "health_only": [
+      {"concurrency": 50, "duration_seconds": 20, "requests": 5762, "rps": 288.1, "success_rate": 100.0, "latency_ms": {"p95": 383.8, "p99": 1152.4, "max": 3200.7}},
+      {"concurrency": 70, "duration_seconds": 15, "requests": 4211, "rps": 280.7, "success_rate": 100.0, "latency_ms": {"p95": 800.5, "p99": 1994.5, "max": 16878.7}},
+      {"concurrency": 100, "duration_seconds": 15, "requests": 3169, "rps": 211.3, "success_rate": 99.43, "status_counts": {"200": 3151, "504": 18}, "latency_ms": {"p95": 2169.2, "p99": 4217.3, "max": 5849.3}}
+    ],
+    "write_burst": [
+      {"concurrency": 30, "duration_seconds": 8, "requests": 944, "rps": 118.0, "success_rate": 100.0, "status_counts": {"200": 944}, "latency_ms": {"p50": 131.78, "p95": 1136.77, "p99": 1244.47, "max": 3215.75}}
+    ]
   },
   "conclusion": {
-    "stable_read_concurrency": 70,
+    "stable_read_concurrency": 50,
     "stable_mixed_concurrency": 30,
-    "first_failure": "60 并发 + 5% 写出现 2 个 504；80 并发纯读出现 1 个 504；100 并发纯读出现 35 个 504",
-    "bottleneck": "Nginx / 网关 / 上游容量，静态首页同样出现 504"
+    "notes": [
+      "纯静态短压 100 并发正常，但混合压力下静态首页也会 504",
+      "504 为 Nginx 标准页面，超时约 5 秒",
+      "HTTP/2 100 并发压 health 出现 221 个 RemoteProtocolError，说明连接层也有压力"
+    ]
   }
 }

@@ -243,7 +243,8 @@ def main() -> None:
     args = parser.parse_args()
 
     report = asyncio.run(_run(args))
-    out = ROOT / "doc" / "x-world_压力测试报告.json"
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    out = ROOT / "doc" / f"x-world_压力测试报告_{stamp}.json"
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
     lines = [
@@ -270,7 +271,7 @@ def main() -> None:
             f"{phase['latency_ms']['max']} |"
         )
     lines.extend(["", f"结论：{'不稳定' if report['unstable'] else '稳定'}", ""])
-    (ROOT / "doc" / "x-world_压力测试报告.md").write_text(
+    (ROOT / "doc" / f"x-world_压力测试报告_{stamp}.md").write_text(
         "\n".join(lines), encoding="utf-8"
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
