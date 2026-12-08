@@ -151,9 +151,9 @@ TOOL_GROUPS: list[dict] = [
     {
         "name": "rag",
         "label": "知识库工具",
-        "description": "知识库检索（写入/删除暂不支持）",
+        "description": "知识库写入、检索、文档与集合管理",
         "tools": [
-            {"name": "async_rag_tools", "label": "RAG 检索", "description": "检索知识库；写入/删除暂不支持"},
+            {"name": "async_rag_tools", "label": "RAG 工具", "description": "写入/检索/删除知识库与集合"},
         ],
     },
 ]

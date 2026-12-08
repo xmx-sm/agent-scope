@@ -302,21 +302,9 @@ async def async_build_toolkit(params: dict) -> Toolkit:
         """数据库写入工具：当前暂不开放。"""
         return {"code": 400, "data": None, "message": "暂不支持：数据库写入功能尚未开放"}
 
-    RAG_READ_FUNCTIONS = {
-        "read", "search", "list", "documents", "list_documents",
-        "storage", "ensure_storage",
-    }
-
     async def rag_run(**kwargs):
-        """知识库只读工具入口。"""
+        """知识库工具入口：写入、检索、删除、集合管理。"""
         data = dict(kwargs)
-        function = str(data.get("function") or "").strip().lower()
-        if function not in RAG_READ_FUNCTIONS:
-            return {
-                "code": 400,
-                "data": None,
-                "message": f"暂不支持：RAG {function or '(空)'} 操作尚未开放",
-            }
         data.setdefault("rag_config", rag_service._rag_config(user.id, "default"))
         if rag_embedding is not None:
             data.setdefault("embedding", rag_embedding)
@@ -349,7 +337,7 @@ async def async_build_toolkit(params: dict) -> Toolkit:
         },
         "mcp": {"async_mcp_tools": (async_mcp_tools, "MCP 客户端")},
         "sys": {"async_sys_tools": (sys_run, "Shell 命令（暂不支持）")},
-        "rag": {"async_rag_tools": (rag_run, "知识库检索（只读）")},
+        "rag": {"async_rag_tools": (rag_run, "知识库写入/检索/删除")},
         "a2a": {"async_a2a_tools": (async_a2a_tools, "A2A 伙伴调用")},
     }
 
