@@ -327,6 +327,31 @@ async def _cleanup_expired(session: AsyncSession, user_id: str) -> int:
     return len(rows)
 
 
+async def async_cleanup_all_expired() -> int:
+    """全局清理过期临时子智能体（供后台 worker 调用）。"""
+    now = datetime.now(timezone.utc)
+    async with AsyncSessionLocal() as session:
+        rows = (
+            await session.execute(
+                select(UserSubagent).where(
+                    UserSubagent.ephemeral.is_(True),
+                    UserSubagent.expires_at.is_not(None),
+                    UserSubagent.expires_at <= now,
+                )
+            )
+        ).scalars().all()
+        if not rows:
+            return 0
+        dirs = [_memory_dir(row.user_id, row.id) for row in rows]
+        for row in rows:
+            await session.delete(row)
+        await session.commit()
+    for path in dirs:
+        if path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+    return len(rows)
+
+
 async def async_record_use(params: dict) -> None:
     """记录一次子智能体委派：累加次数并更新最近使用时间。"""
     user_id = str(params.get("user_id") or "")

@@ -457,6 +457,16 @@ async def async_scheduler_worker(params: dict) -> None:
     stop: asyncio.Event = params["stop"]
     while not stop.is_set():
         try:
+            from app.services.agent.resources.subagents import (
+                async_cleanup_all_expired,
+            )
+
+            removed = await async_cleanup_all_expired()
+            if removed:
+                logger.info("清理过期临时子智能体：%s 个", removed)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("临时子智能体清理失败：%s", exc)
+        try:
             count = await async_tick({})
             if count:
                 logger.info("定时任务触发：%s 个", count)
