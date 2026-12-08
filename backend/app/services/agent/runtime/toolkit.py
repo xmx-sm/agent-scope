@@ -96,38 +96,142 @@ def _sandbox_tool_files(fn: Callable[..., Awaitable[Any]], workspace: str,
     return call
 
 
-def _scope_tool(fn: Callable[..., Awaitable[Any]], name: str, description: str,
-                user_id: str) -> FunctionTool:
-    """内部辅助函数：_scope_tool。
-    参数：fn / name / description / user_id。
+_TOOL_META: dict[tuple[str, str], dict[str, Any]] = {
+    ("net", "async_req_tools"): {
+        "functions": [
+            "get_weather", "getcityid", "get_weather_wttr", "http_request", "download",
+        ],
+        "param_hint": "常用参数：url / method / headers / json / city / city_id / save_path",
+    },
+    ("net", "async_crawl_tools"): {
+        "functions": ["crawl", "crawl_many", "deep_crawl", "screenshot", "extract_pdf"],
+        "param_hint": "常用参数：url / urls / max_depth / save_path / pdf_path",
+    },
+    ("mail", "async_email_tools"): {
+        "functions": ["send_email", "receive_email", "find_email", "to_mail"],
+        "param_hint": "常用参数：to / subject / content / folder / keyword",
+    },
+    ("db", "async_db_tools"): {
+        "functions": [
+            "list_databases", "list_tables", "describe_table",
+            "table_data", "count_table", "run_query",
+        ],
+        "param_hint": "常用参数：database / table / sql / filters / limit；只读",
+    },
+    ("db", "async_db_write_tools"): {
+        "functions": ["insert_row", "update_rows", "delete_rows", "run_write"],
+        "param_hint": "当前统一返回「暂不支持」",
+    },
+    ("rag", "async_rag_tools"): {
+        "functions": [
+            "write", "read", "search", "delete", "delete_collection",
+            "list", "documents", "list_documents", "storage", "ensure_storage",
+        ],
+        "param_hint": "常用参数：query / file_config / doc_id / rag_config",
+    },
+    ("sys", "async_sys_tools"): {
+        "functions": ["cmd_run"],
+        "param_hint": "当前统一返回「暂不支持」",
+    },
+    ("a2a", "async_a2a_tools"): {
+        "functions": ["list", "contexts", "invoke"],
+        "param_hint": "常用参数：peer / message / session_hint",
+    },
+    ("mcp", "async_mcp_tools"): {
+        "require_function": False,
+        "param_hint": "通常无需手动调用；MCP 工具会在对话装配时自动连接。",
+    },
+}
+
+
+def _scope_tool(
+    fn: Callable[..., Awaitable[Any]],
+    name: str,
+    description: str,
+    user_id: str,
+    functions: list[str] | None = None,
+    param_hint: str = "",
+    require_function: bool = True,
+) -> FunctionTool:
+    """包装 scope 工具并注入服务端身份。
+
+    同时兼容两种入口：``fn(data)`` 与 ``fn(**kwargs)``。
+    模型可见描述会带上可用 function、常用参数与失败提示，减少盲猜。
     """
+    hints = [description]
+    if functions:
+        hints.append("可用 function：" + " / ".join(functions))
+    if param_hint:
+        hints.append(param_hint)
+    if require_function:
+        hints.append("必须传 function 字段；业务参数平铺在顶层，不要嵌套到 args 里。")
+    hints_text = "\n".join(hints)
+
+    properties: dict[str, Any] = {}
+    if require_function:
+        function_schema: dict[str, Any] = {
+            "type": "string",
+            "description": "功能名，必须是描述中列出的 function",
+        }
+        if functions:
+            function_schema["enum"] = functions
+        properties["function"] = function_schema
+    schema: dict[str, Any] = {
+        "type": "object",
+        "properties": properties,
+        "additionalProperties": True,
+    }
+    if require_function:
+        schema["required"] = ["function"]
+
     async def call(**kwargs):
         """包装 scope 工具并注入服务端身份。"""
         merged = merge_identity(
             {"identity": {"user_id": user_id, "_actor_kind": "ai"}, "params": kwargs}
         )
+        function = str(merged.get("function") or "").strip()
+        if require_function and not function:
+            return {
+                "code": 400,
+                "data": None,
+                "message": (
+                    "参数错误：缺少 function 字段。可用 function："
+                    + (" / ".join(functions or []) or "见工具说明")
+                ),
+            }
+        if functions and function and function not in functions:
+            return {
+                "code": 400,
+                "data": None,
+                "message": (
+                    f"参数错误：不支持的 function「{function}」。可用 function："
+                    + " / ".join(functions)
+                ),
+            }
         params = inspect.signature(fn).parameters
-        # 两类工具入口：
-        # - scope 工具：fn(data: dict) 接收单个字典
-        # - 包装函数：fn(**kwargs) 接收平铺参数
-        if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
-            result = await fn(**merged)
-        else:
-            result = await fn(merged)
+        try:
+            if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+                result = await fn(**merged)
+            else:
+                result = await fn(merged)
+        except Exception as exc:  # noqa: BLE001 - 工具异常也返回清晰错误
+            return {
+                "code": 500,
+                "data": None,
+                "message": f"工具 {name} 执行失败：{type(exc).__name__}: {exc}",
+            }
+        if isinstance(result, dict) and result.get("code") not in (None, 200):
+            return {
+                "code": result.get("code"),
+                "data": None,
+                "message": f"工具 {name} 调用失败：{result.get('message') or '执行失败'}",
+            }
         return _redact_obj(result)
 
-    schema = {
-        "type": "object",
-        "properties": {
-            "function": {"type": "string", "description": "功能名"},
-            "args": {"type": "object", "description": "功能参数"},
-        },
-        "additionalProperties": True,
-    }
     return FunctionTool(
         call,
         name=name,
-        description=f"{description}\n必须传 function 字段；其他参数平铺在顶层。",
+        description=hints_text,
         input_schema=schema,
         is_concurrency_safe=False,
     )
@@ -357,7 +461,15 @@ async def async_build_toolkit(params: dict) -> Toolkit:
         built = []
         for name, (fn, description) in tools.items():
             if (group_name, name) in enabled:
-                built.append(_scope_tool(fn, name, description, user.id))
+                meta = _TOOL_META.get((group_name, name), {})
+                built.append(
+                    _scope_tool(
+                        fn, name, description, user.id,
+                        functions=meta.get("functions"),
+                        param_hint=meta.get("param_hint", ""),
+                        require_function=meta.get("require_function", True),
+                    )
+                )
         if built:
             groups.append(ToolGroup(name=group_name, description=f"{group_name} 工具组", tools=built))
 

@@ -117,6 +117,15 @@ def test_scope_tool_supports_dict_and_kwargs_entries():
     assert dict_result["data"]["user_id"] == "uid"
     assert kwargs_result["data"]["function"] == "x"
 
+    listed = _scope_tool(
+        dict_entry, "listed_tool", "listed", "uid",
+        functions=["allowed"], param_hint="常用参数：foo",
+    )
+    assert "allowed" in listed.description
+    unknown = asyncio.run(listed._func(function="bad"))
+    assert unknown["code"] == 400
+    assert "allowed" in unknown["message"]
+
 
 def test_self_service_groups_only_include_enabled_tools():
     from app.services.agent.resources.self_service_tools import (
