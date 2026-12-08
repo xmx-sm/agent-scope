@@ -1,0 +1,2401 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/health",
+    "url": "/api/health",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "status"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/public/site",
+    "url": "/api/public/site",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "allow_register",
+        "default_avatar",
+        "site_description",
+        "site_name"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/system/status",
+    "url": "/api/system/status",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "app",
+        "cpu",
+        "database",
+        "disk",
+        "gpu",
+        "memory",
+        "network",
+        "process",
+        "redis",
+        "system",
+        "timestamp"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/email/test",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/configs",
+    "url": "/api/admin/configs",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 111,
+      "item_keys": [
+        "default",
+        "description",
+        "domain",
+        "group",
+        "key",
+        "label",
+        "max",
+        "min",
+        "secret",
+        "updated_at",
+        "value",
+        "value_type"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/security/policy",
+    "url": "/api/admin/security/policy",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "allow_model_file_paths",
+        "db_policy",
+        "identity_lock",
+        "prompt_guard_enabled"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/security/db/check",
+    "url": "/api/admin/security/db/check",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "allowed",
+        "database",
+        "table"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/agent/providers",
+    "url": "/api/admin/agent/providers",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 10,
+      "item_keys": [
+        "base_url",
+        "label",
+        "value"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/agent/models",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/configs/{key}",
+    "url": "/api/admin/configs/ai.model",
+    "status_code": 400,
+    "code": 400,
+    "msg": "配置 ai.model 的值类型应为 string",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/configs/{key}/reset",
+    "url": "/api/admin/configs/ai.model/reset",
+    "status_code": 200,
+    "code": 200,
+    "msg": "已恢复默认值",
+    "data": {
+      "type": "object",
+      "keys": [
+        "default",
+        "description",
+        "domain",
+        "group",
+        "key",
+        "label",
+        "max",
+        "min",
+        "secret",
+        "value",
+        "value_type"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/menus/mine",
+    "url": "/api/menus/mine",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 5,
+      "item_keys": [
+        "children",
+        "icon",
+        "id",
+        "is_visible",
+        "key",
+        "leader_only",
+        "parent_key",
+        "path",
+        "permission",
+        "sort_order",
+        "super_only",
+        "title"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/menus/catalog",
+    "url": "/api/menus/catalog",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 5,
+      "item_keys": [
+        "children",
+        "icon",
+        "id",
+        "is_visible",
+        "key",
+        "leader_only",
+        "parent_key",
+        "path",
+        "permission",
+        "sort_order",
+        "super_only",
+        "title"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/menus/prefs",
+    "url": "/api/menus/prefs",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "hidden",
+        "order"
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/menus/prefs",
+    "url": "/api/menus/prefs",
+    "status_code": 400,
+    "code": 400,
+    "msg": "个性化配置为空",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/menus/prefs",
+    "url": "/api/menus/prefs",
+    "status_code": 200,
+    "code": 200,
+    "msg": "已恢复默认菜单",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/menus",
+    "url": "/api/admin/menus",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "menus"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/menus",
+    "url": "/api/admin/menus",
+    "status_code": 200,
+    "code": 200,
+    "msg": "菜单已创建",
+    "data": {
+      "type": "object",
+      "keys": [
+        "icon",
+        "id",
+        "is_visible",
+        "key",
+        "leader_only",
+        "parent_key",
+        "path",
+        "permission",
+        "sort_order",
+        "super_only",
+        "title"
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/menus/{menu_id}",
+    "url": "/api/admin/menus/missing-menu",
+    "status_code": 404,
+    "code": 404,
+    "msg": "菜单不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/admin/menus/{menu_id}",
+    "url": "/api/admin/menus/missing-menu",
+    "status_code": 404,
+    "code": 404,
+    "msg": "菜单不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/menus/reorder",
+    "url": "/api/admin/menus/reorder",
+    "status_code": 400,
+    "code": 400,
+    "msg": "排序列表不能为空",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/register",
+    "url": "/api/auth/register",
+    "status_code": 400,
+    "code": 400,
+    "msg": "username：String should have at least 2 characters",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/login",
+    "url": "/api/auth/login",
+    "status_code": 401,
+    "code": 401,
+    "msg": "账号或密码错误",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/refresh",
+    "url": "/api/auth/refresh",
+    "status_code": 401,
+    "code": 401,
+    "msg": "刷新令牌无效或已过期",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/logout",
+    "url": "/api/auth/logout",
+    "status_code": 200,
+    "code": 200,
+    "msg": "已退出登录",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/me",
+    "url": "/api/auth/me",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "permissions",
+        "user"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/change-password",
+    "url": "/api/auth/change-password",
+    "status_code": 400,
+    "code": 400,
+    "msg": "原密码错误",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/profile",
+    "url": "/api/profile",
+    "status_code": 200,
+    "code": 200,
+    "msg": "资料已更新",
+    "data": {
+      "type": "object",
+      "keys": [
+        "avatar",
+        "created_at",
+        "email",
+        "id",
+        "is_active",
+        "leader_id",
+        "nickname",
+        "phone",
+        "role",
+        "updated_at",
+        "username"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/stats",
+    "url": "/api/admin/stats",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "users"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/users",
+    "url": "/api/admin/users",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "items",
+        "page",
+        "page_size",
+        "total"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/users",
+    "url": "/api/admin/users",
+    "status_code": 400,
+    "code": 400,
+    "msg": "username：String should have at least 2 characters",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/users/{user_id}",
+    "url": "/api/admin/users/906ace2b-532e-40fd-93c3-8cfff467dc8f",
+    "status_code": 200,
+    "code": 200,
+    "msg": "用户已更新",
+    "data": {
+      "type": "object",
+      "keys": [
+        "avatar",
+        "created_at",
+        "email",
+        "id",
+        "is_active",
+        "leader_id",
+        "nickname",
+        "phone",
+        "role",
+        "updated_at",
+        "username"
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/admin/users/{user_id}",
+    "url": "/api/admin/users/906ace2b-532e-40fd-93c3-8cfff467dc8f",
+    "status_code": 200,
+    "code": 200,
+    "msg": "用户已删除",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/users/{user_id}/reset-password",
+    "url": "/api/admin/users/906ace2b-532e-40fd-93c3-8cfff467dc8f/reset-password",
+    "status_code": 404,
+    "code": 404,
+    "msg": "用户不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/permissions/mine",
+    "url": "/api/permissions/mine",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "base",
+        "catalog",
+        "effective",
+        "granted",
+        "role",
+        "role_permissions",
+        "shrinkable",
+        "shrunk",
+        "shrunk_active",
+        "temp_grants",
+        "user_id"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/permissions/mine/shrink",
+    "url": "/api/permissions/mine/shrink",
+    "status_code": 400,
+    "code": 400,
+    "msg": "超级管理员权限固定，无需收缩",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/permissions/team",
+    "url": "/api/permissions/team",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "catalog",
+        "members"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/permissions/team/{user_id}/shrink",
+    "url": "/api/permissions/team/906ace2b-532e-40fd-93c3-8cfff467dc8f/shrink",
+    "status_code": 400,
+    "code": 400,
+    "msg": "超级管理员请在用户管理中直接调整权限",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/users/{user_id}/permissions",
+    "url": "/api/admin/users/906ace2b-532e-40fd-93c3-8cfff467dc8f/permissions",
+    "status_code": 404,
+    "code": 404,
+    "msg": "用户不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/users/{user_id}/permissions",
+    "url": "/api/admin/users/906ace2b-532e-40fd-93c3-8cfff467dc8f/permissions",
+    "status_code": 404,
+    "code": 404,
+    "msg": "用户不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/permissions",
+    "url": "/api/admin/permissions",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "all_permissions",
+        "permissions",
+        "roles"
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/permissions/{role}",
+    "url": "/api/admin/permissions/user",
+    "status_code": 200,
+    "code": 200,
+    "msg": "权限已保存",
+    "data": {
+      "type": "object",
+      "keys": [
+        "permissions",
+        "role"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/tools/catalog",
+    "url": "/api/tools/catalog",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 12,
+      "item_keys": [
+        "description",
+        "label",
+        "name",
+        "tools"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/tools/mine",
+    "url": "/api/tools/mine",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "enabled_count",
+        "groups",
+        "mode",
+        "total_count",
+        "user_id"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/tools/mine/narrow",
+    "url": "/api/tools/mine/narrow",
+    "status_code": 400,
+    "code": 400,
+    "msg": "未知工具或工具组",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/tools/mine/request",
+    "url": "/api/tools/mine/request",
+    "status_code": 400,
+    "code": 400,
+    "msg": "未知工具或工具组",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/tools/approvals",
+    "url": "/api/tools/approvals",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 0,
+      "item_keys": []
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/tools/approvals/{request_id}/decide",
+    "url": "/api/tools/approvals/missing-request/decide",
+    "status_code": 404,
+    "code": 404,
+    "msg": "审批请求不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/users/{user_id}/tools/approval-required",
+    "url": "/api/admin/users/906ace2b-532e-40fd-93c3-8cfff467dc8f/tools/approval-required",
+    "status_code": 404,
+    "code": 404,
+    "msg": "用户不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/tools/team",
+    "url": "/api/tools/team",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 0,
+      "item_keys": []
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/tools/team/{user_id}/narrow",
+    "url": "/api/tools/team/906ace2b-532e-40fd-93c3-8cfff467dc8f/narrow",
+    "status_code": 400,
+    "code": 400,
+    "msg": "未知工具或工具组",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/users/{user_id}/tools",
+    "url": "/api/admin/users/906ace2b-532e-40fd-93c3-8cfff467dc8f/tools",
+    "status_code": 404,
+    "code": 404,
+    "msg": "用户不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/users/{user_id}/tools",
+    "url": "/api/admin/users/906ace2b-532e-40fd-93c3-8cfff467dc8f/tools",
+    "status_code": 404,
+    "code": 404,
+    "msg": "用户不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/tools/team/{user_id}/tighten",
+    "url": "/api/tools/team/906ace2b-532e-40fd-93c3-8cfff467dc8f/tighten",
+    "status_code": 404,
+    "code": 404,
+    "msg": "用户不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/tool-policy",
+    "url": "/api/admin/tool-policy",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "default_grants",
+        "new_user_mode"
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/tool-policy",
+    "url": "/api/admin/tool-policy",
+    "status_code": 200,
+    "code": 200,
+    "msg": "默认工具策略已保存",
+    "data": {
+      "type": "object",
+      "keys": [
+        "default_grants",
+        "new_user_mode"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/tool-policy/defaults",
+    "url": "/api/admin/tool-policy/defaults",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "groups",
+        "new_user_mode"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/tool-audits",
+    "url": "/api/admin/tool-audits",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "items",
+        "page",
+        "page_size"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/users/{user_id}/tools/reset",
+    "url": "/api/admin/users/906ace2b-532e-40fd-93c3-8cfff467dc8f/tools/reset",
+    "status_code": 404,
+    "code": 404,
+    "msg": "用户不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/bots",
+    "url": "/api/bots",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 1,
+      "item_keys": [
+        "created_at",
+        "enabled",
+        "id",
+        "name",
+        "platform",
+        "timeout_seconds",
+        "tools_enabled",
+        "updated_at",
+        "webhook_path"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/bots",
+    "url": "/api/bots",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "created_at",
+        "enabled",
+        "id",
+        "name",
+        "platform",
+        "secret",
+        "timeout_seconds",
+        "tools_enabled",
+        "updated_at",
+        "webhook_path"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/bots/{bot_id}",
+    "url": "/api/bots/cab595d6-05bd-454b-aac8-dad4faf20f63",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "created_at",
+        "enabled",
+        "id",
+        "name",
+        "platform",
+        "timeout_seconds",
+        "tools_enabled",
+        "updated_at",
+        "webhook_path"
+      ]
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/bots/{bot_id}",
+    "url": "/api/bots/cab595d6-05bd-454b-aac8-dad4faf20f63",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "created_at",
+        "enabled",
+        "id",
+        "name",
+        "platform",
+        "timeout_seconds",
+        "tools_enabled",
+        "updated_at",
+        "webhook_path"
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/bots/{bot_id}",
+    "url": "/api/bots/cab595d6-05bd-454b-aac8-dad4faf20f63",
+    "status_code": 200,
+    "code": 200,
+    "msg": "机器人已删除",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/bots/{bot_id}/rotate-secret",
+    "url": "/api/bots/cab595d6-05bd-454b-aac8-dad4faf20f63/rotate-secret",
+    "status_code": 404,
+    "code": 404,
+    "msg": "机器人不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/public/bots/{bot_id}/webhook",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/tool-config/{category}",
+    "url": "/api/agent/tool-config/email",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "category",
+        "effective",
+        "source",
+        "system",
+        "use_default",
+        "user"
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/agent/tool-config/{category}",
+    "url": "/api/agent/tool-config/email",
+    "status_code": 200,
+    "code": 200,
+    "msg": "工具配置已保存",
+    "data": {
+      "type": "object",
+      "keys": [
+        "category",
+        "effective",
+        "source",
+        "system",
+        "use_default",
+        "user"
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/tool-config/{category}",
+    "url": "/api/agent/tool-config/email",
+    "status_code": 200,
+    "code": 200,
+    "msg": "已恢复系统默认",
+    "data": {
+      "type": "object",
+      "keys": [
+        "category",
+        "effective",
+        "source",
+        "system",
+        "use_default",
+        "user"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/tool-config/{category}/test",
+    "url": "/api/agent/tool-config/email/test",
+    "status_code": 400,
+    "code": 400,
+    "msg": "请先配置 SMTP 服务器",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/workspace",
+    "url": "/api/agent/workspace",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "file_tools_enabled",
+        "note",
+        "root",
+        "workspace"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/providers",
+    "url": "/api/agent/providers",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 10,
+      "item_keys": [
+        "base_url",
+        "label",
+        "value"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/config",
+    "url": "/api/agent/config",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "effective",
+        "source",
+        "system",
+        "use_system_default",
+        "user",
+        "writer"
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/agent/config",
+    "url": "/api/agent/config",
+    "status_code": 400,
+    "code": 400,
+    "msg": "自定义模式必须填写模型",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/config",
+    "url": "/api/agent/config",
+    "status_code": 200,
+    "code": 200,
+    "msg": "已恢复跟随系统默认",
+    "data": {
+      "type": "object",
+      "keys": [
+        "effective",
+        "source",
+        "system",
+        "use_system_default",
+        "user",
+        "writer"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/models",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/models/test",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/stats",
+    "url": "/api/agent/stats",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "by_conversation",
+        "by_day",
+        "by_model",
+        "by_user",
+        "days",
+        "scope",
+        "totals"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/conversations",
+    "url": "/api/agent/conversations",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 1,
+      "item_keys": [
+        "created_at",
+        "id",
+        "origin",
+        "parent_conversation_id",
+        "roundtable_id",
+        "super_agent_id",
+        "super_agent_member_id",
+        "title",
+        "updated_at"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/conversations",
+    "url": "/api/agent/conversations",
+    "status_code": 200,
+    "code": 200,
+    "msg": "会话已创建",
+    "data": {
+      "type": "object",
+      "keys": [
+        "created_at",
+        "id",
+        "title",
+        "updated_at"
+      ]
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/agent/conversations/{conversation_id}",
+    "url": "/api/agent/conversations/6e0ebc33-2dc3-4286-a15b-061ab9ce2a92",
+    "status_code": 200,
+    "code": 200,
+    "msg": "会话已重命名",
+    "data": {
+      "type": "object",
+      "keys": [
+        "id",
+        "title"
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/conversations/{conversation_id}",
+    "url": "/api/agent/conversations/6e0ebc33-2dc3-4286-a15b-061ab9ce2a92",
+    "status_code": 200,
+    "code": 200,
+    "msg": "会话已删除",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/conversations/{conversation_id}/branch",
+    "url": "/api/agent/conversations/6e0ebc33-2dc3-4286-a15b-061ab9ce2a92/branch",
+    "status_code": 404,
+    "code": 404,
+    "msg": "会话不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/conversations/{conversation_id}/messages",
+    "url": "/api/agent/conversations/6e0ebc33-2dc3-4286-a15b-061ab9ce2a92/messages",
+    "status_code": 404,
+    "code": 404,
+    "msg": "会话不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/chat/resume/{conversation_id}",
+    "url": "/api/agent/chat/resume/6e0ebc33-2dc3-4286-a15b-061ab9ce2a92",
+    "status_code": 200,
+    "code": null,
+    "msg": null,
+    "data": null
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/chat/stream",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/knowledge/libraries",
+    "url": "/api/agent/knowledge/libraries",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 1,
+      "item_keys": [
+        "auto_parse",
+        "chunk_count",
+        "config",
+        "created_at",
+        "description",
+        "document_count",
+        "embedding",
+        "id",
+        "is_shared",
+        "last_scan_at",
+        "name",
+        "origin",
+        "parse_interval",
+        "permission",
+        "share_count",
+        "source",
+        "status",
+        "vector_type"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/knowledge/libraries",
+    "url": "/api/agent/knowledge/libraries",
+    "status_code": 200,
+    "code": 200,
+    "msg": "向量库已创建",
+    "data": {
+      "type": "object",
+      "keys": [
+        "auto_parse",
+        "config",
+        "created_at",
+        "description",
+        "embedding",
+        "id",
+        "is_shared",
+        "last_scan_at",
+        "name",
+        "origin",
+        "parse_interval",
+        "permission",
+        "source",
+        "status",
+        "vector_type"
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/agent/knowledge/libraries/{library_id}",
+    "url": "/api/agent/knowledge/libraries/3df7209a-f79a-46a8-8af6-97f1bfcc953e",
+    "status_code": 200,
+    "code": 200,
+    "msg": "向量库已更新",
+    "data": {
+      "type": "object",
+      "keys": [
+        "auto_parse",
+        "config",
+        "created_at",
+        "description",
+        "embedding",
+        "id",
+        "is_shared",
+        "last_scan_at",
+        "name",
+        "origin",
+        "parse_interval",
+        "permission",
+        "source",
+        "status",
+        "vector_type"
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/knowledge/libraries/{library_id}",
+    "url": "/api/agent/knowledge/libraries/3df7209a-f79a-46a8-8af6-97f1bfcc953e",
+    "status_code": 200,
+    "code": 200,
+    "msg": "向量库已删除",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/knowledge/libraries/{library_id}/rebuild",
+    "url": "/api/agent/knowledge/libraries/3df7209a-f79a-46a8-8af6-97f1bfcc953e/rebuild",
+    "status_code": 404,
+    "code": 404,
+    "msg": "向量库不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/knowledge/libraries/{library_id}/test",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/knowledge/documents",
+    "url": "/api/agent/knowledge/documents",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "documents",
+        "total"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/knowledge/documents/upload",
+    "status": "skipped",
+    "reason": "multipart/binary body"
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/knowledge/documents/{document_id}/parse",
+    "url": "/api/agent/knowledge/documents/missing-document/parse",
+    "status_code": 404,
+    "code": 404,
+    "msg": "文档不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/knowledge/documents/{document_id}",
+    "url": "/api/agent/knowledge/documents/missing-document",
+    "status_code": 404,
+    "code": 404,
+    "msg": "文档不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/knowledge/search",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/knowledge/logs",
+    "url": "/api/agent/knowledge/logs",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "logs"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/rag/libraries",
+    "url": "/api/agent/rag/libraries",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 0,
+      "item_keys": []
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/rag/documents",
+    "url": "/api/agent/rag/documents",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 0,
+      "item_keys": []
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/rag/documents",
+    "url": "/api/agent/rag/documents",
+    "status_code": 200,
+    "code": 200,
+    "msg": "文档已删除",
+    "data": {
+      "type": "str"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/rag/upload",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/rag/search",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/rag/libraries/{collection}",
+    "url": "/api/agent/rag/libraries/demo",
+    "status_code": 200,
+    "code": 200,
+    "msg": "知识库已删除",
+    "data": {
+      "type": "str"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/knowledge/share-candidates",
+    "url": "/api/agent/knowledge/share-candidates",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 0,
+      "item_keys": []
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/knowledge/libraries/{library_id}/shares",
+    "url": "/api/agent/knowledge/libraries/3df7209a-f79a-46a8-8af6-97f1bfcc953e/shares",
+    "status_code": 404,
+    "code": 404,
+    "msg": "向量库不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/knowledge/libraries/{library_id}/shares",
+    "url": "/api/agent/knowledge/libraries/3df7209a-f79a-46a8-8af6-97f1bfcc953e/shares",
+    "status_code": 404,
+    "code": 404,
+    "msg": "向量库不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/knowledge/libraries/{library_id}/shares/{target_user_id}",
+    "url": "/api/agent/knowledge/libraries/3df7209a-f79a-46a8-8af6-97f1bfcc953e/shares/missing-user",
+    "status_code": 404,
+    "code": 404,
+    "msg": "向量库不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/knowledge/libraries/{library_id}/parse-pending",
+    "url": "/api/agent/knowledge/libraries/3df7209a-f79a-46a8-8af6-97f1bfcc953e/parse-pending",
+    "status_code": 404,
+    "code": 404,
+    "msg": "向量库不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/knowledge/documents/{document_id}/chunks",
+    "url": "/api/agent/knowledge/documents/missing-document/chunks",
+    "status_code": 404,
+    "code": 404,
+    "msg": "文档不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/knowledge/documents/{document_id}/download",
+    "url": "/api/agent/knowledge/documents/missing-document/download",
+    "status_code": 404,
+    "code": 404,
+    "msg": "文档不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/knowledge/parse-config",
+    "url": "/api/agent/knowledge/parse-config",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "parse_concurrency",
+        "queue_mode",
+        "worker_interval"
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/agent/knowledge/parse-config",
+    "url": "/api/agent/knowledge/parse-config",
+    "status_code": 200,
+    "code": 200,
+    "msg": "解析配置已保存",
+    "data": {
+      "type": "object",
+      "keys": [
+        "parse_concurrency",
+        "queue_mode",
+        "worker_interval"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/attachments",
+    "status": "skipped",
+    "reason": "multipart/binary body"
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/skills",
+    "url": "/api/agent/skills",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 1,
+      "item_keys": [
+        "description",
+        "directory",
+        "id",
+        "is_active",
+        "name",
+        "source"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/skills/upload",
+    "status": "skipped",
+    "reason": "multipart/binary body"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/agent/skills/{skill_id}",
+    "url": "/api/agent/skills/1748c4a4-65e4-4611-a546-0d209ea4d54e",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "id",
+        "is_active"
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/skills/{skill_id}",
+    "url": "/api/agent/skills/1748c4a4-65e4-4611-a546-0d209ea4d54e",
+    "status_code": 200,
+    "code": 200,
+    "msg": "技能已删除",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/subagents",
+    "url": "/api/agent/subagents",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 1,
+      "item_keys": [
+        "description",
+        "ephemeral",
+        "expires_at",
+        "id",
+        "is_active",
+        "last_used_at",
+        "llm_config",
+        "memory_enabled",
+        "mode",
+        "name",
+        "source",
+        "system_prompt",
+        "tags",
+        "tools",
+        "use_count"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/subagents",
+    "url": "/api/agent/subagents",
+    "status_code": 200,
+    "code": 200,
+    "msg": "子智能体已保存",
+    "data": {
+      "type": "object",
+      "keys": [
+        "description",
+        "ephemeral",
+        "expires_at",
+        "id",
+        "is_active",
+        "last_used_at",
+        "llm_config",
+        "memory_enabled",
+        "mode",
+        "name",
+        "source",
+        "system_prompt",
+        "tags",
+        "tools",
+        "use_count"
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/subagents/{subagent_id}",
+    "url": "/api/agent/subagents/6fec925b-b7ea-4463-b52b-2eec962bb86f",
+    "status_code": 200,
+    "code": 200,
+    "msg": "子智能体已删除",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/mcps",
+    "url": "/api/agent/mcps",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 1,
+      "item_keys": [
+        "args",
+        "command",
+        "env",
+        "id",
+        "is_active",
+        "mcp_type",
+        "name",
+        "source",
+        "url"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/mcps",
+    "url": "/api/agent/mcps",
+    "status_code": 400,
+    "code": 400,
+    "msg": "HTTP MCP 需要填写 URL",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/mcps/{mcp_id}",
+    "url": "/api/agent/mcps/339f65f5-2596-4875-9013-3427d9e7513d",
+    "status_code": 200,
+    "code": 200,
+    "msg": "MCP 已删除",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/super-agent",
+    "url": "/api/agent/super-agent",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/super-agent",
+    "url": "/api/agent/super-agent",
+    "status_code": 400,
+    "code": 400,
+    "msg": "主智能体名称不能为空",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/super-agent",
+    "url": "/api/agent/super-agent",
+    "status_code": 404,
+    "code": 404,
+    "msg": "超级智能体不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/super-agents",
+    "url": "/api/agent/super-agents",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 0,
+      "item_keys": []
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/super-agent/main-conversation",
+    "url": "/api/agent/super-agent/main-conversation",
+    "status_code": 400,
+    "code": 400,
+    "msg": "超级智能体未启用",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/super-agent/conversation",
+    "url": "/api/agent/super-agent/conversation",
+    "status_code": 400,
+    "code": 400,
+    "msg": "超级智能体未启用",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/a2a/peers",
+    "url": "/api/agent/a2a/peers",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 1,
+      "item_keys": [
+        "allow_tools",
+        "api_key",
+        "created_at",
+        "description",
+        "direction",
+        "endpoint",
+        "has_key",
+        "id",
+        "is_active",
+        "max_calls_per_day",
+        "name",
+        "protocol",
+        "protocol_config",
+        "remote_name",
+        "source",
+        "timeout_seconds",
+        "updated_at"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/a2a/peers",
+    "url": "/api/agent/a2a/peers",
+    "status_code": 400,
+    "code": 400,
+    "msg": "出站/双向伙伴必须填写 endpoint",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/a2a/peers/{peer_id}",
+    "url": "/api/agent/a2a/peers/eaf7eef3-7937-44df-b605-2520954f5177",
+    "status_code": 200,
+    "code": 200,
+    "msg": "已删除",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/a2a/peers/{peer_id}/rotate",
+    "url": "/api/agent/a2a/peers/eaf7eef3-7937-44df-b605-2520954f5177/rotate",
+    "status_code": 404,
+    "code": 404,
+    "msg": "伙伴不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/a2a/peers/{peer_id}/key",
+    "url": "/api/agent/a2a/peers/eaf7eef3-7937-44df-b605-2520954f5177/key",
+    "status_code": 404,
+    "code": 404,
+    "msg": "伙伴不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/a2a/peers/{peer_id}/test",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/a2a/invoke",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/a2a/invocations",
+    "url": "/api/agent/a2a/invocations",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 0,
+      "item_keys": []
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/a2a/sessions",
+    "url": "/api/agent/a2a/sessions",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 0,
+      "item_keys": []
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/a2a/sessions/{session_id}",
+    "url": "/api/agent/a2a/sessions/missing-session",
+    "status_code": 404,
+    "code": 404,
+    "msg": "协作记忆不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/roundtables",
+    "url": "/api/agent/roundtables",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 0,
+      "item_keys": []
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/roundtable",
+    "url": "/api/agent/roundtable",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/roundtable",
+    "url": "/api/agent/roundtable",
+    "status_code": 400,
+    "code": 400,
+    "msg": "至少需要配置一个成员",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/roundtable",
+    "url": "/api/agent/roundtable",
+    "status_code": 404,
+    "code": 404,
+    "msg": "圆桌论坛不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/roundtable/conversation",
+    "url": "/api/agent/roundtable/conversation",
+    "status_code": 400,
+    "code": 400,
+    "msg": "圆桌论坛未启用或没有可用成员",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/roundtable/stream",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/roundtable/continue/{conversation_id}",
+    "url": "/api/agent/roundtable/continue/6e0ebc33-2dc3-4286-a15b-061ab9ce2a92",
+    "status_code": 200,
+    "code": null,
+    "msg": null,
+    "data": null
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/roundtable/resume/{conversation_id}",
+    "url": "/api/agent/roundtable/resume/6e0ebc33-2dc3-4286-a15b-061ab9ce2a92",
+    "status_code": 200,
+    "code": null,
+    "msg": null,
+    "data": null
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/roundtable/finish/{conversation_id}",
+    "url": "/api/agent/roundtable/finish/6e0ebc33-2dc3-4286-a15b-061ab9ce2a92",
+    "status_code": 404,
+    "code": 404,
+    "msg": "圆桌会话不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/model-presets",
+    "url": "/api/agent/model-presets",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 0,
+      "item_keys": []
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/model-preset",
+    "url": "/api/agent/model-preset",
+    "status_code": 400,
+    "code": 400,
+    "msg": "预设模型不能为空",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/model-preset",
+    "url": "/api/agent/model-preset",
+    "status_code": 404,
+    "code": 404,
+    "msg": "模型预设不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/roundtable/sessions",
+    "url": "/api/agent/roundtable/sessions",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 0,
+      "item_keys": []
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/roundtable/start/{conversation_id}",
+    "url": "/api/agent/roundtable/start/6e0ebc33-2dc3-4286-a15b-061ab9ce2a92",
+    "status_code": 404,
+    "code": 404,
+    "msg": "圆桌会话不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/scheduled-jobs",
+    "url": "/api/agent/scheduled-jobs",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 1,
+      "item_keys": [
+        "calendar_rule",
+        "calendar_summary",
+        "conv_mode",
+        "conversation_id",
+        "created_at",
+        "enabled",
+        "id",
+        "instruction",
+        "interval_seconds",
+        "last_conversation_id",
+        "last_error",
+        "last_run_at",
+        "last_status",
+        "name",
+        "next_run_at",
+        "next_run_in",
+        "run_count",
+        "schedule_mode",
+        "source",
+        "timeout_seconds"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/scheduled-jobs",
+    "url": "/api/agent/scheduled-jobs",
+    "status_code": 200,
+    "code": 200,
+    "msg": "定时任务已保存",
+    "data": {
+      "type": "object",
+      "keys": [
+        "calendar_rule",
+        "calendar_summary",
+        "conv_mode",
+        "conversation_id",
+        "created_at",
+        "enabled",
+        "id",
+        "instruction",
+        "interval_seconds",
+        "last_conversation_id",
+        "last_error",
+        "last_run_at",
+        "last_status",
+        "name",
+        "next_run_at",
+        "next_run_in",
+        "run_count",
+        "schedule_mode",
+        "source",
+        "timeout_seconds"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/scheduled-jobs/{job_id}/toggle",
+    "url": "/api/agent/scheduled-jobs/15f1f7af-a29a-4209-b947-87651b5da393/toggle",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "calendar_rule",
+        "calendar_summary",
+        "conv_mode",
+        "conversation_id",
+        "created_at",
+        "enabled",
+        "id",
+        "instruction",
+        "interval_seconds",
+        "last_conversation_id",
+        "last_error",
+        "last_run_at",
+        "last_status",
+        "name",
+        "next_run_at",
+        "next_run_in",
+        "run_count",
+        "schedule_mode",
+        "source",
+        "timeout_seconds"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/scheduled-jobs/{job_id}/run-now",
+    "url": "/api/agent/scheduled-jobs/15f1f7af-a29a-4209-b947-87651b5da393/run-now",
+    "status_code": 200,
+    "code": 200,
+    "msg": "已提交执行",
+    "data": {
+      "type": "object",
+      "keys": [
+        "job_id",
+        "submitted"
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/scheduled-jobs/{job_id}",
+    "url": "/api/agent/scheduled-jobs/15f1f7af-a29a-4209-b947-87651b5da393",
+    "status_code": 200,
+    "code": 200,
+    "msg": "已删除",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/agent/tts",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/memory",
+    "url": "/api/agent/memory",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "bytes",
+        "configured",
+        "enabled",
+        "file_count",
+        "last_modified",
+        "path",
+        "source"
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/agent/memory",
+    "url": "/api/agent/memory",
+    "status_code": 200,
+    "code": 200,
+    "msg": "长期记忆设置已保存",
+    "data": {
+      "type": "object",
+      "keys": [
+        "bytes",
+        "configured",
+        "effective",
+        "enabled",
+        "file_count",
+        "last_modified",
+        "path",
+        "source"
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/memory",
+    "url": "/api/agent/memory",
+    "status_code": 200,
+    "code": 200,
+    "msg": "长期记忆已清空",
+    "data": {
+      "type": "object",
+      "keys": [
+        "removed"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/memory/files",
+    "url": "/api/agent/memory/files",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "array",
+      "length": 0,
+      "item_keys": []
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/agent/memory/files/{name}",
+    "url": "/api/agent/memory/files/test.md",
+    "status_code": 404,
+    "code": 404,
+    "msg": "记忆文件不存在",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/agent/memory/files/{name}",
+    "url": "/api/agent/memory/files/test.md",
+    "status_code": 200,
+    "code": 200,
+    "msg": "记忆文件已保存",
+    "data": {
+      "type": "object",
+      "keys": [
+        "modified_at",
+        "name",
+        "size"
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/agent/memory/files/{name}",
+    "url": "/api/agent/memory/files/test.md",
+    "status_code": 200,
+    "code": 200,
+    "msg": "记忆文件已删除",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/agent/stats",
+    "url": "/api/admin/agent/stats",
+    "status_code": 200,
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "type": "object",
+      "keys": [
+        "by_conversation",
+        "by_day",
+        "by_model",
+        "by_user",
+        "days",
+        "scope",
+        "totals"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/a2a/agents",
+    "url": "/api/a2a/agents",
+    "status_code": 401,
+    "code": 401,
+    "msg": "密钥无效或伙伴未启用",
+    "data": {
+      "type": "null"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/a2a/invoke",
+    "status": "skipped",
+    "reason": "external/side-effect"
+  }
+]

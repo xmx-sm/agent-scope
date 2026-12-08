@@ -152,13 +152,16 @@ def _public(row: UserScheduledJob) -> dict:
     """
     now = datetime.now(timezone.utc)
     rule = _parse_rule(row.calendar_rule)
-    remaining = int((row.next_run_at - now).total_seconds()) if row.next_run_at else None
+    next_run = row.next_run_at
+    if next_run is not None and next_run.tzinfo is None:
+        next_run = next_run.replace(tzinfo=timezone.utc)
+    remaining = int((next_run - now).total_seconds()) if next_run else None
     return {
         "id": row.id,
         "name": row.name,
         "instruction": row.instruction,
         "interval_seconds": row.interval_seconds,
-        "next_run_at": row.next_run_at.isoformat() if row.next_run_at else None,
+        "next_run_at": next_run.isoformat() if next_run else None,
         "next_run_in": remaining,
         "last_run_at": row.last_run_at.isoformat() if row.last_run_at else None,
         "last_status": row.last_status,

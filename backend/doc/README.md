@@ -9,6 +9,7 @@
 | 文档 | 什么时候读 | 内容 |
 |---|---|---|
 | [接口说明.md](./接口说明.md) | 前后端联调 / 新增接口前 | 全部 HTTP 接口、请求体、响应结构、错误码 |
+| [接口参考.md](./接口参考.md) | 查接口入参 / 出参 | 根据 OpenAPI 与冒烟测试生成的 170 个接口参考 |
 | [智能体对话.md](./智能体对话.md) | 改 Agent 对话 / 排查流式问题前 | 会话表、SSE 事件、模型配置、工具装配、安全边界、已知限制 |
 | [参数说明.md](./参数说明.md) | 改服务层 / 调服务函数前 | 字典传参约定、通用键、返回契约 |
 | [服务函数索引.md](./服务函数索引.md) | 查函数入参/功能 | **全部服务函数的路径、入参、功能说明**（自动生成） |
@@ -53,6 +54,14 @@ cd backend
 uv pip install --python .venv/bin/python -r backend/requirements-dev.txt
 cd backend
 ../.venv/bin/python -m pytest -q
+```
+
+全部接口冒烟测试（隔离 SQLite，不访问真实外部服务）：
+
+```bash
+cd backend
+../.venv/bin/python scripts/api_smoke.py      # 生成 doc/api_smoke_report.json
+../.venv/bin/python scripts/gen_api_docs.py   # 生成 doc/接口参考.md
 ```
 
 关键约定：
