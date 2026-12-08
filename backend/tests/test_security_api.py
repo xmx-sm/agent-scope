@@ -325,6 +325,77 @@ def test_path_traversal_and_ssrf_guards():
     asyncio.run(check_endpoints())
 
 
+def test_single_session_and_password_change(client):
+    admin = admin_headers(client)
+    user_id, username = create_user(client, admin)
+
+    def login_full(password="Test123456!"):
+        response = client.post(
+            "/api/auth/login", json={"account": username, "password": password}
+        )
+        assert response.status_code == 200, response.text
+        data = response.json()["data"]
+        return data["access_token"], data["refresh_token"]
+
+    access1, refresh1 = login_full()
+    access2, refresh2 = login_full()
+
+    assert client.get(
+        "/api/auth/me", headers={"Authorization": f"Bearer {access1}"}
+    ).status_code == 401
+    assert client.get(
+        "/api/auth/me", headers={"Authorization": f"Bearer {access2}"}
+    ).status_code == 200
+    assert client.post(
+        "/api/auth/refresh", json={"refresh_token": refresh1}
+    ).status_code == 401
+
+    refreshed = client.post("/api/auth/refresh", json={"refresh_token": refresh2})
+    assert refreshed.status_code == 200, refreshed.text
+    rotated_refresh = refreshed.json()["data"]["refresh_token"]
+    current_access = refreshed.json()["data"]["access_token"]
+
+    changed = client.post(
+        "/api/auth/change-password",
+        json={"old_password": "Test123456!", "new_password": "NewPass123456!"},
+        headers={"Authorization": f"Bearer {current_access}"},
+    )
+    assert changed.status_code == 200, changed.text
+    assert client.get(
+        "/api/auth/me", headers={"Authorization": f"Bearer {current_access}"}
+    ).status_code == 401
+    assert client.post(
+        "/api/auth/refresh", json={"refresh_token": rotated_refresh}
+    ).status_code == 401
+    access_new, _ = login_full("NewPass123456!")
+
+    # 管理员重置密码后，旧 access token 与旧 refresh token 都应失效
+    admin = admin_headers(client)
+    reset = client.post(
+        f"/api/admin/users/{user_id}/reset-password",
+        json={"new_password": "ResetPass123456!"},
+        headers=admin,
+    )
+    assert reset.status_code == 200, reset.text
+    assert client.get(
+        "/api/auth/me", headers={"Authorization": f"Bearer {access_new}"}
+    ).status_code == 401
+
+    access_reset, refresh_reset = login_full("ResetPass123456!")
+    assert client.get(
+        "/api/auth/me", headers={"Authorization": f"Bearer {access_reset}"}
+    ).status_code == 200
+
+    # 退出登录也应立即使 access token 失效
+    logout = client.post("/api/auth/logout", json={"refresh_token": refresh_reset})
+    assert logout.status_code == 200
+    assert client.get(
+        "/api/auth/me", headers={"Authorization": f"Bearer {access_reset}"}
+    ).status_code == 401
+
+    client.delete(f"/api/admin/users/{user_id}", headers=admin)
+
+
 def test_zip_slip_rejected(tmp_path):
     import zipfile
 

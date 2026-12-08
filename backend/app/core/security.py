@@ -49,6 +49,7 @@ def create_token(
     expires_minutes: int | None = None,
     jti: str | None = None,
     family_id: str | None = None,
+    token_version: int | None = None,
 ) -> str:
     now = datetime.now(timezone.utc)
     if token_type == "refresh":
@@ -68,6 +69,8 @@ def create_token(
         payload["jti"] = jti
     if family_id is not None:
         payload["fid"] = family_id
+    if token_version is not None:
+        payload["ver"] = int(token_version)
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 

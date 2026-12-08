@@ -5,7 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import ApiError
 from app.core.security import hash_password, verify_password
 from app.models import User
-from app.services.account.auth.token import async_revoke_refresh_tokens
+from app.services.account.auth.token import (
+    async_bump_token_version,
+    async_revoke_refresh_tokens,
+)
 from app.services.config.service import async_get_config
 
 
@@ -30,4 +33,5 @@ async def async_change_password(params: dict) -> None:
         raise ApiError(f"密码长度不能少于 {min_length} 位")
     user.password_hash = hash_password(new_password)
     await async_revoke_refresh_tokens({"session": session, "user_id": user.id})
+    await async_bump_token_version(session, user.id)
     await session.commit()

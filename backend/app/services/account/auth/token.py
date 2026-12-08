@@ -44,6 +44,18 @@ async def async_revoke_refresh_tokens(params: dict) -> None:
     )
 
 
+async def async_bump_token_version(session: AsyncSession, user_id: str) -> None:
+    """递增用户 token 版本，使已签发的 access token 立即失效。
+
+    由调用方在同一事务中提交。
+    """
+    await session.execute(
+        update(User)
+        .where(User.id == user_id)
+        .values(token_version=User.token_version + 1)
+    )
+
+
 async def _revoke_family(session: AsyncSession, family_id: str) -> None:
     """检测到重放时撤销整个刷新令牌族。"""
     await session.execute(
@@ -68,6 +80,9 @@ async def async_issue_tokens(params: dict) -> dict:
             {"session": session, "key": "session_expire_minutes", "default": 480}
         )
     )
+    # 单会话策略：新登录立即顶掉旧会话。
+    user.token_version = int(user.token_version or 0) + 1
+    await async_revoke_refresh_tokens({"session": session, "user_id": user.id})
     jti = new_id()
     family_id = new_id()
     refresh_token = create_token(
@@ -88,7 +103,10 @@ async def async_issue_tokens(params: dict) -> dict:
     )
     await session.commit()
     return {
-        "access_token": create_token(user.id, user.role, "access", expires_minutes=minutes),
+        "access_token": create_token(
+            user.id, user.role, "access",
+            expires_minutes=minutes, token_version=user.token_version,
+        ),
         "refresh_token": refresh_token,
         "user": user_public(user),
     }
@@ -164,7 +182,10 @@ async def async_refresh(params: dict) -> dict:
     )
     await session.commit()
     return {
-        "access_token": create_token(user.id, user.role, "access", expires_minutes=minutes),
+        "access_token": create_token(
+            user.id, user.role, "access",
+            expires_minutes=minutes, token_version=user.token_version,
+        ),
         "refresh_token": refresh_token,
         "user": user_public(user),
     }
@@ -190,6 +211,7 @@ async def async_logout(params: dict) -> None:
     ):
         return
     await _revoke_family(session, family_id)
+    await async_bump_token_version(session, current.user_id)
     await session.commit()
 
 

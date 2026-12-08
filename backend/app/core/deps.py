@@ -66,6 +66,8 @@ async def get_current_user(
         raise ApiError("账号不存在", code=401)
     if not user.is_active:
         raise ApiError("账号已被禁用", code=403)
+    if int(payload.get("ver") or 0) != int(user.token_version or 0):
+        raise ApiError("登录状态已失效，请重新登录", code=401)
     return user
 
 

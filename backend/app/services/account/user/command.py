@@ -8,7 +8,10 @@ from app.core.permissions import ROLES
 from app.core.security import hash_password
 from app.models import User
 from app.services.access.tools.policy import async_apply_new_user
-from app.services.account.auth.token import async_revoke_refresh_tokens
+from app.services.account.auth.token import (
+    async_bump_token_version,
+    async_revoke_refresh_tokens,
+)
 from app.services.account.user.common import async_assert_unique, clean_optional
 
 
@@ -154,6 +157,7 @@ async def async_update_user(params: dict) -> dict:
 
     if role_changed or deactivated:
         await async_revoke_refresh_tokens({"session": session, "user_id": user.id})
+        await async_bump_token_version(session, user.id)
     await session.commit()
     await session.refresh(user)
     return user_public(user)
@@ -200,4 +204,5 @@ async def async_reset_password(params: dict) -> None:
         raise ApiError("无权重置超级管理员密码", code=403)
     user.password_hash = hash_password(params["new_password"])
     await async_revoke_refresh_tokens({"session": session, "user_id": user.id})
+    await async_bump_token_version(session, user.id)
     await session.commit()
