@@ -7,7 +7,11 @@
       <span class="muted">配置入口：</span>
       <router-link to="/tool-settings">工具配置</router-link>
       <router-link to="/agent-settings">Agent 设置</router-link>
-      <router-link to="/tool-settings?tab=super">超级智能体</router-link>
+      <router-link to="/agent-subagents">子智能体</router-link>
+      <router-link to="/agent-scheduled">定时任务</router-link>
+      <router-link to="/agent-skills">Skills</router-link>
+      <router-link to="/agent-mcp">MCP</router-link>
+      <router-link to="/agent-a2a">A2A 协作</router-link>
       <router-link to="/agent-knowledge">知识库</router-link>
     </div>
 
@@ -73,9 +77,16 @@ const groups = ref([])
 const CONFIG_TARGETS = {
   mail: { label: '配置邮箱', path: '/tool-settings', query: { tab: 'email' } },
   db: { label: '配置数据库', path: '/tool-settings', query: { tab: 'db' } },
-  mcp: { label: '配置 MCP', path: '/tool-settings', query: { tab: 'mcp' } },
+  mcp: { label: '配置 MCP', path: '/agent-mcp' },
   a2a: { label: '配置伙伴', path: '/agent-a2a' },
-  rag: { label: '配置知识库', path: '/agent-knowledge' }
+  rag: { label: '配置知识库', path: '/agent-knowledge' },
+  subagent: { label: '管理子智能体', path: '/agent-subagents' },
+  credential: { label: '配置凭证', path: '/agent-settings' },
+  automation: { label: '管理定时任务', path: '/agent-scheduled' },
+  a2a_config: { label: '配置伙伴', path: '/agent-a2a' },
+  mcp_config: { label: '配置 MCP', path: '/agent-mcp' },
+  skill_config: { label: '管理 Skills', path: '/agent-skills' },
+  knowledge: { label: '管理知识库', path: '/agent-knowledge' }
 }
 
 function configTarget(group) {
