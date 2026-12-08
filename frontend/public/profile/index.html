@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Scope · 多智能体协作平台</title>
+<style>
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+	body {
+		font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+		background:
+			radial-gradient(900px 500px at 15% -10%, rgba(74,125,255,.18), transparent 60%),
+			radial-gradient(700px 400px at 90% 0%, rgba(0,214,180,.12), transparent 55%),
+			#0b101a;
+		color: #e8ecf4;
+		min-height: 100vh;
+		line-height: 1.65;
+	}
+	.wrap { max-width: 1080px; margin: 0 auto; padding: 56px 22px 64px; }
+	.eyebrow {
+		display: inline-flex; align-items: center; gap: 8px;
+		font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+		color: #7fb3ff; background: #101a2e; border: 1px solid #223756;
+		border-radius: 999px; padding: 5px 12px; margin-bottom: 20px;
+	}
+	.dot { width: 7px; height: 7px; border-radius: 50%; background: #36d399; box-shadow: 0 0 10px #36d399; }
+	h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.15; letter-spacing: -.03em; margin-bottom: 16px; }
+	h1 span { background: linear-gradient(90deg, #7fb3ff, #52e5c4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+	.lead { max-width: 780px; color: #a7b1c6; font-size: 16px; }
+	.actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 8px; }
+	.btn {
+		display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+		border-radius: 10px; padding: 11px 20px; font-size: 14px; font-weight: 600;
+		transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+	}
+	.btn-primary { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; box-shadow: 0 10px 30px rgba(59,130,246,.28); }
+	.btn-ghost { background: #121a2a; border: 1px solid #25324a; color: #c7d2e5; }
+	.btn:hover { transform: translateY(-2px); }
+	.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 32px 0 8px; }
+	.stat { background: rgba(20,30,48,.72); border: 1px solid #223049; border-radius: 12px; padding: 16px; }
+	.stat b { display: block; font-size: 22px; color: #fff; }
+	.stat span { font-size: 12px; color: #8390a7; }
+	section { margin-top: 44px; }
+	h2 { font-size: 20px; margin-bottom: 14px; }
+	.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+	.card {
+		background: rgba(20,30,48,.72); border: 1px solid #223049;
+		border-radius: 14px; padding: 18px;
+	}
+	.card h3 { font-size: 15px; margin-bottom: 6px; color: #fff; }
+	.card p { font-size: 13px; color: #93a0b6; }
+	.tag { display: inline-block; font-size: 11px; color: #7fb3ff; background: #101a2e; border: 1px solid #243a59; border-radius: 6px; padding: 1px 7px; margin-top: 10px; }
+	code { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 12px; color: #7fb3ff; }
+	.note { margin-top: 14px; padding: 14px 16px; border-left: 3px solid #3b82f6; background: rgba(59,130,246,.08); border-radius: 0 10px 10px 0; color: #9fb0c9; font-size: 13px; }
+	footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid #1c273a; color: #5d6b82; font-size: 12px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
+	a { color: #7fb3ff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+	<div class="eyebrow"><span class="dot"></span> Agent Scope Platform</div>
+	<h1>让 AI 不止会对话，<br><span>还能自己组队、配置与执行</span></h1>
+	<p class="lead">
+		Agent Scope 是一个可私有化部署的多智能体协作平台：主智能体、子智能体、超级智能体与圆桌论坛共用一套工具权限、身份隔离和安全边界。
+		支持 AI 自助创建子智能体、凭证、定时任务、A2A 伙伴、MCP、Skills 与知识库，同时保持工具权限只能收缩、不能放开。
+	</p>
+
+	<div class="actions">
+		<a class="btn btn-primary" href="/agent_scope/">进入系统 →</a>
+		<a class="btn btn-ghost" href="/all/list/">返回项目导航</a>
+	</div>
+
+	<div class="stats">
+		<div class="stat"><b>多智能体</b><span>主 / 子 / 超级 / 圆桌</span></div>
+		<div class="stat"><b>工具收缩</b><span>权限只能收紧</span></div>
+		<div class="stat"><b>用户隔离</b><span>按 user_id 隔离数据</span></div>
+		<div class="stat"><b>安全审计</b><span>来源标记 + 调用留痕</span></div>
+	</div>
+
+	<section>
+		<h2>核心能力</h2>
+		<div class="grid">
+			<div class="card">
+				<h3>主智能体与子智能体</h3>
+				<p>Agent 可自行创建、复用、更新、删除子智能体；子智能体使用独立上下文与独立长期记忆。</p>
+				<span class="tag">生命周期 / TTL / 记忆</span>
+			</div>
+			<div class="card">
+				<h3>超级智能体</h3>
+				<p>1 个主智能体 + N 个长期子会话，统一派活、读取结果、管理成员。</p>
+				<span class="tag">会话编排</span>
+			</div>
+			<div class="card">
+				<h3>圆桌论坛</h3>
+				<p>多位平级智能体围绕同一议题协作，支持自动 @ 点名、顺序接力、主持人汇总。</p>
+				<span class="tag">多 Agent 协作</span>
+			</div>
+			<div class="card">
+				<h3>A2A 互联</h3>
+				<p>局域网 Agent 互调，支持标准 A2A 1.0 与 A2A Lite，按伙伴独立密钥与额度。</p>
+				<span class="tag">LAN / 标准协议</span>
+			</div>
+			<div class="card">
+				<h3>知识库与 RAG</h3>
+				<p>多向量库、文档解析、切片、共享与检索；聊天自动注入 Top 知识片段。</p>
+				<span class="tag">知识库 / 检索</span>
+			</div>
+			<div class="card">
+				<h3>工具与 Skills</h3>
+				<p>网络、邮件、MCP、数据库只读、文件只读、计划、A2A、浏览器抓取等工具组，支持 ZIP 上传 Skills。</p>
+				<span class="tag">工具目录 / 按组授权</span>
+			</div>
+			<div class="card">
+				<h3>定时任务</h3>
+				<p>固定间隔或日历规则，让 AI 在自己的会话里自动执行任务并回看结果。</p>
+				<span class="tag">Cron / 日历</span>
+			</div>
+			<div class="card">
+				<h3>AI 自助配置</h3>
+				<p>AI 可配置子智能体、凭证、定时任务、A2A、MCP、Skills、知识库，所有来源标记 AI / 人工。</p>
+				<span class="tag">自动配置 / 来源标记</span>
+			</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>安全边界</h2>
+		<div class="grid">
+			<div class="card">
+				<h3>服务端身份锁定</h3>
+				<p>模型不能通过参数切换 user_id；工具执行时由服务端注入真实身份。</p>
+			</div>
+			<div class="card">
+				<h3>工具权限只能收缩</h3>
+				<p>子智能体只能使用父智能体已有工具；AI 不能给自己或子智能体扩权。</p>
+			</div>
+			<div class="card">
+				<h3>单会话登录</h3>
+				<p>新登录会顶掉旧登录；改密、重置密码、角色变更、退出登录会立即吊销旧 access token。</p>
+			</div>
+			<div class="card">
+				<h3>输入防护与脱敏</h3>
+				<p>提示词注入检测、系统安全提示词、输出密钥 / Token / 私钥脱敏。</p>
+			</div>
+			<div class="card">
+				<h3>出站与文件约束</h3>
+				<p>网络 / MCP / A2A 出站校验；文件读取限制在用户工作区；路径穿越与 ZIP Slip 拦截。</p>
+			</div>
+			<div class="card">
+				<h3>只读优先</h3>
+				<p>Shell 执行、文件写入、数据库写入当前返回「暂不支持」；RAG 工具按用户目录隔离。</p>
+			</div>
+		</div>
+		<div class="note">
+			当前版本更适合私有化单租户或专属托管部署。公网多租户共享 SaaS 还需要租户隔离、运行时沙箱、MFA、业务限流与统一出站代理。
+		</div>
+	</section>
+
+	<section>
+		<h2>快速入口</h2>
+		<div class="grid">
+			<a class="card" href="/agent_scope/">
+				<h3>工作台 / 对话</h3>
+				<p>进入 Agent Scope 主界面，开始对话与配置。</p>
+				<span class="tag">/agent_scope/</span>
+			</a>
+			<a class="card" href="/all/list/">
+				<h3>项目导航</h3>
+				<p>返回 5080 端口全部项目介绍页。</p>
+				<span class="tag">/all/list/</span>
+			</a>
+		</div>
+	</section>
+
+	<footer>
+		<span>Agent Scope · 多智能体协作平台</span>
+		<span>部署路径：<code>/agent_scope/</code> · 更新于 2026-12-09</span>
+	</footer>
+</div>
+</body>
+</html>

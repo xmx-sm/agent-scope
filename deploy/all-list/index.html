@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>项目导航 · 全部介绍页</title>
+<style>
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+	body {
+		font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+		background: #0f1420;
+		color: #e8ecf4;
+		min-height: 100vh;
+		padding: 40px 20px;
+	}
+	.wrap { max-width: 960px; margin: 0 auto; }
+	h1 { font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+	.sub { color: #8a93a6; font-size: 14px; margin-bottom: 32px; }
+	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+	.card {
+		display: block;
+		background: #1a2130;
+		border: 1px solid #2a3450;
+		border-radius: 12px;
+		padding: 20px;
+		text-decoration: none;
+		color: inherit;
+		transition: transform .15s ease, border-color .15s ease, background .15s ease;
+	}
+	.card:hover {
+		transform: translateY(-3px);
+		border-color: #4a7dff;
+		background: #1f2839;
+	}
+	.card h2 { font-size: 17px; margin-bottom: 6px; color: #fff; }
+	.card p { font-size: 13px; color: #9aa4b8; line-height: 1.5; margin-bottom: 10px; }
+	.path {
+		display: inline-block;
+		font-family: ui-monospace, "SF Mono", Consolas, monospace;
+		font-size: 12px;
+		color: #7fb3ff;
+		background: #10182a;
+		border: 1px solid #26364f;
+		border-radius: 6px;
+		padding: 2px 8px;
+	}
+	footer { margin-top: 36px; font-size: 12px; color: #5b6478; }
+</style>
+</head>
+<body>
+<div class="wrap">
+	<h1>项目导航</h1>
+	<p class="sub">本机 5080 端口下所有静态介绍页合集，点击卡片跳转到对应介绍页。</p>
+
+	<div class="grid">
+		<a class="card" href="/tg/bot/profile/">
+			<h2>TG Bot</h2>
+			<p>Telegram 机器人官网介绍页</p>
+			<span class="path">/tg/bot/profile/</span>
+		</a>
+
+		<a class="card" href="/taglink/profile/">
+			<h2>TagLink</h2>
+			<p>NFC 标签链接 H5 与管理端</p>
+			<span class="path">/taglink/profile/</span>
+		</a>
+
+		<a class="card" href="/mxcwxt/profile/">
+			<h2>mxcwxt 村务系统</h2>
+			<p>村务管理、互助与交友 H5</p>
+			<span class="path">/mxcwxt/profile/</span>
+		</a>
+
+		<a class="card" href="/panshop/profile/">
+			<h2>PanShop 门店系统</h2>
+			<p>多行业门店 + AI 选购对话</p>
+			<span class="path">/panshop/profile/</span>
+		</a>
+
+		<a class="card" href="/love/profile/">
+			<h2>缘聚交友 · 同学网</h2>
+			<p>婚恋交友平台官网落地页</p>
+			<span class="path">/love/profile/</span>
+		</a>
+
+		<a class="card" href="/child/profile/">
+			<h2>宝宝成长记录</h2>
+			<p>成长档案与 AI 记录管理</p>
+			<span class="path">/child/profile/</span>
+		</a>
+
+		<a class="card" href="/money/profile/">
+			<h2>menoy 借贷记账</h2>
+			<p>人情借贷记账宣传单页</p>
+			<span class="path">/money/profile/</span>
+		</a>
+
+		<a class="card" href="/diary/profile/">
+			<h2>九宫格日记</h2>
+			<p>九宫格图片日记 + AI 总结</p>
+			<span class="path">/diary/profile/</span>
+		</a>
+
+		<a class="card" href="/mxagent/">
+			<h2>agent_study 平台</h2>
+			<p>AI Agent 学习平台（官网介绍页为 mxagent）</p>
+			<span class="path">/mxagent/ · /agent_study/</span>
+		</a>
+		<a class="card" href="/trade-coach/profile/">
+			<h2>外贸谈判陪练</h2>
+			<p>AI 扮演海外买家，练砍价索赔，赛后六维复盘</p>
+			<span class="path">/trade-coach/profile/</span>
+		</a>
+		<a class="card" href="/agent_scope/profile/">
+			<h2>Agent Scope 多智能体平台</h2>
+			<p>主/子/超级智能体、圆桌、A2A、知识库与 AI 自助配置</p>
+			<span class="path">/agent_scope/profile/ · /agent_scope/</span>
+		</a>
+	</div>
+
+	<footer>共 11 项 · 更新于 2026-12-09</footer>
+</div>
+</body>
+</html>

@@ -305,6 +305,7 @@ nginx -t && systemctl reload nginx
 
 Nginx 规则：`/agent_scope/` 提供静态产物并回落 `index.html`；
 `/agent_scope/api/` 剥掉 `/agent_scope` 前缀后转发到后端 `127.0.0.1:8000/api/`。
+`/agent_scope/profile/` 为项目介绍页（源码在 `frontend/public/profile/index.html`），构建后随 `dist` 一起部署；`/all/list/` 为 5080 端口项目导航页。
 
 ### 6. 首次启动账号
 
