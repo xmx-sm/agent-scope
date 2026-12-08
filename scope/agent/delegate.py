@@ -753,6 +753,7 @@ async def register_delegate_tool(
             "tools": list(s.get("tools") or []),
             "mode": s.get("mode") or "auto",
             "source": s.get("source") or "user",
+            "memory_enabled": bool(s.get("memory_enabled")),
             "background": bool(s.get("background")),
         } for s in (subagents or []) if isinstance(s, dict) and s.get("name")]
         return _ok(items, f"共 {len(items)} 个子智能体" if items else "当前没有已配置的子智能体")

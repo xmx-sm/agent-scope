@@ -1,6 +1,8 @@
 """用户子智能体管理。"""
 
 import json
+import shutil
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +12,7 @@ from app.core.tools import all_items
 from app.models import User, UserSubagent
 from app.services.access.tools.evaluate import async_tool_view
 from app.services.agent.config.user_config import async_effective
+from app.services.agent.runtime.scope_bridge import ROOT
 from app.utils.mask import SENTINEL, mask_secret
 
 _SYSTEM_TOOLS = frozenset({
@@ -176,11 +179,28 @@ async def async_delete(params: dict) -> None:
     row = await session.get(UserSubagent, params["subagent_id"])
     if row is None or row.user_id != user.id:
         raise ApiError("子智能体不存在", code=404)
+    memory_dir = (
+        Path(ROOT)
+        / "backend"
+        / "uploads"
+        / "agents"
+        / f"user_{user.id}"
+        / "subagents"
+        / row.id
+    )
     await session.delete(row)
     await session.commit()
+    # 删除子智能体时一并释放其长期记忆目录，避免残留占用。
+    if memory_dir.is_dir():
+        shutil.rmtree(memory_dir, ignore_errors=True)
 
 
-def _spec_from_row(row: UserSubagent, enabled: set[str], base_llm: dict) -> dict:
+def _spec_from_row(
+    row: UserSubagent,
+    enabled: set[str],
+    base_llm: dict,
+    memory_enabled: bool = False,
+) -> dict:
     """把数据库行转换为 scope 委派 spec；工具按当前有效权限收缩。"""
     tools = shrink_tool_names(json.loads(row.tools or "[]"), enabled)
     overrides = _clean_llm(_load(row.llm_config))
@@ -191,7 +211,27 @@ def _spec_from_row(row: UserSubagent, enabled: set[str], base_llm: dict) -> dict
         "tools": tools,
         "mode": row.mode,
         "source": row.source or "user",
+        "memory_enabled": bool(memory_enabled),
     }
+    # 子智能体长期记忆：每个子智能体独立目录，跨委派与跨会话保留。
+    if memory_enabled:
+        memory_path = (
+            Path(ROOT)
+            / "backend"
+            / "uploads"
+            / "agents"
+            / f"user_{row.user_id}"
+            / "subagents"
+            / row.id
+            / "memory"
+        )
+        spec["memory"] = {
+            "enabled": True,
+            "type": "file",
+            "path": str(memory_path),
+            "create_dir": True,
+            "tools": {"enabled": True},
+        }
     # 子智能体配置了模型覆盖时，与个人 Agent 配置合并；未配置则交给 default_llm。
     if overrides:
         spec["llm"] = {**base_llm, **overrides}
@@ -223,4 +263,9 @@ async def async_specs(params: dict) -> list[dict]:
         key: base.get(key) for key in LLM_FIELDS
         if base.get(key) not in (None, "")
     }
-    return [_spec_from_row(row, enabled, base_llm) for row in rows]
+    return [
+        _spec_from_row(
+            row, enabled, base_llm, bool(base.get("memory_enabled"))
+        )
+        for row in rows
+    ]

@@ -64,6 +64,26 @@ def test_authoring_tools_cannot_be_granted_to_subagents():
         assert tool not in names
 
 
+def test_subagent_spec_carries_memory_when_enabled():
+    from app.models.agent.resources import UserSubagent
+    from app.services.agent.resources.subagents import _spec_from_row
+
+    row = UserSubagent(
+        id="sid",
+        user_id="uid",
+        name="researcher",
+        description="",
+        system_prompt="你是研究员",
+        tools="[]",
+        mode="auto",
+        source="user",
+    )
+    spec = _spec_from_row(row, set(), {}, memory_enabled=True)
+    assert spec["memory_enabled"] is True
+    assert spec["memory"]["path"].endswith("/subagents/sid/memory")
+    assert spec["memory"]["create_dir"] is True
+
+
 def test_self_service_groups_only_include_enabled_tools():
     from app.services.agent.resources.self_service_tools import (
         build_a2a_config_group,

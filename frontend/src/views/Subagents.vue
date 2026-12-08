@@ -2,7 +2,7 @@
   <div :class="embedded ? 'embedded-panel' : 'page'">
     <template v-if="!embedded">
       <h2 class="page-title">子智能体</h2>
-      <p class="page-desc">为 Agent 配置可委派的子智能体；主 Agent 会通过委派工具调用它们</p>
+      <p class="page-desc">为 Agent 配置可委派的子智能体；主 Agent 会通过委派工具调用它们。长期记忆跟随 Agent 设置的开关，每个子智能体独立保存。</p>
     </template>
 
     <div class="panel" v-loading="loading">
