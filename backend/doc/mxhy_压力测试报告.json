@@ -1,0 +1,35 @@
+{
+  "api": "http://mxhy.site:5080/agent_scope/api",
+  "frontend": "http://mxhy.site:5080/agent_scope/",
+  "server": "nginx 5080 -> 127.0.0.1:8000",
+  "runs": {
+    "mixed_5pct_write_8s": [
+      {"concurrency": 10, "requests": 4638, "rps": 579.75, "success_rate": 100.0, "status_counts": {"200": 4638}, "latency_ms": {"p50": 13.25, "p95": 51.81, "p99": 57.69, "max": 83.04}},
+      {"concurrency": 30, "requests": 3906, "rps": 488.25, "success_rate": 100.0, "status_counts": {"200": 3906}, "latency_ms": {"p50": 48.75, "p95": 115.63, "p99": 245.74, "max": 1128.83}},
+      {"concurrency": 60, "requests": 4606, "rps": 575.75, "success_rate": 100.0, "status_counts": {"200": 4606}, "latency_ms": {"p50": 104.14, "p95": 184.97, "p99": 251.5, "max": 416.66}},
+      {"concurrency": 100, "requests": 3447, "rps": 430.88, "success_rate": 100.0, "status_counts": {"200": 3447}, "latency_ms": {"p50": 187.61, "p95": 644.77, "p99": 1143.6, "max": 2033.39}},
+      {"concurrency": 150, "requests": 2867, "rps": 358.38, "success_rate": 100.0, "status_counts": {"200": 2867}, "latency_ms": {"p50": 290.03, "p95": 1440.0, "p99": 2236.72, "max": 2731.09}},
+      {"concurrency": 200, "requests": 1868, "rps": 233.5, "success_rate": 100.0, "status_counts": {"200": 1868}, "latency_ms": {"p50": 493.15, "p95": 2450.39, "p99": 2939.11, "max": 4870.83}}
+    ],
+    "read_only_8s": [
+      {"concurrency": 300, "requests": 2208, "rps": 276.0, "success_rate": 100.0, "status_counts": {"200": 2208}, "latency_ms": {"p50": 660.95, "p95": 3309.34, "p99": 4872.07, "max": 7188.8}},
+      {"concurrency": 400, "requests": 1652, "rps": 206.5, "success_rate": 100.0, "status_counts": {"200": 1652}, "latency_ms": {"p50": 1673.96, "p95": 5046.7, "p99": 7178.7, "max": 9308.13}},
+      {"concurrency": 500, "requests": 2211, "rps": 276.38, "success_rate": 100.0, "status_counts": {"200": 2211}, "latency_ms": {"p50": 1364.01, "p95": 4992.72, "p99": 6046.43, "max": 6626.93}}
+    ],
+    "mixed_5pct_write_20s": [
+      {"concurrency": 100, "requests": 11330, "rps": 566.5, "success_rate": 100.0, "status_counts": {"200": 11330}, "latency_ms": {"p50": 183.45, "p95": 339.57, "p99": 412.0, "max": 810.25}},
+      {"concurrency": 200, "requests": 7553, "rps": 377.65, "success_rate": 100.0, "status_counts": {"200": 7553}, "latency_ms": {"p50": 383.47, "p95": 2013.07, "p99": 2689.17, "max": 3298.49}}
+    ],
+    "write_burst": [
+      {"concurrency": 30, "duration_seconds": 8, "requests": 3646, "rps": 455.75, "success_rate": 100.0, "status_counts": {"200": 3646}, "latency_ms": {"p50": 59.27, "p95": 122.53, "p99": 248.74, "max": 636.83}},
+      {"concurrency": 50, "duration_seconds": 20, "requests": 8691, "rps": 434.55, "success_rate": 100.0, "status_counts": {"200": 8691}, "latency_ms": {"p50": 85.1, "p95": 217.85, "p99": 530.14, "max": 2371.5}}
+    ]
+  },
+  "conclusion": {
+    "stable_mixed_concurrency": 200,
+    "stable_read_concurrency": 500,
+    "stable_write_concurrency": 50,
+    "errors": 0,
+    "note": "对比 x-world.site 在 70~100 并发出现 5 秒 504，mxhy.site 经本地 Nginx 5080 压测无 504，说明瓶颈在 x-world 外层代理/隧道/远端链路，而非应用或数据库"
+  }
+}

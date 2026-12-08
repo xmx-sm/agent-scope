@@ -240,11 +240,16 @@ def main() -> None:
     parser.add_argument("--duration", type=float, default=8.0)
     parser.add_argument("--write-ratio", type=float, default=0.05)
     parser.add_argument("--write-burst", type=int, default=30)
+    parser.add_argument("--label", default=os.environ.get("STRESS_LABEL", ""))
     args = parser.parse_args()
 
     report = asyncio.run(_run(args))
     stamp = time.strftime("%Y%m%d_%H%M%S")
-    out = ROOT / "doc" / f"x-world_压力测试报告_{stamp}.json"
+    label = args.label.strip()
+    if not label:
+        host = httpx.URL(args.api).host or "api"
+        label = "mxhy" if "mxhy" in host else ("x-world" if "x-world" in host else host.split(".")[0])
+    out = ROOT / "doc" / f"{label}_压力测试报告_{stamp}.json"
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
     lines = [
@@ -271,7 +276,7 @@ def main() -> None:
             f"{phase['latency_ms']['max']} |"
         )
     lines.extend(["", f"结论：{'不稳定' if report['unstable'] else '稳定'}", ""])
-    (ROOT / "doc" / f"x-world_压力测试报告_{stamp}.md").write_text(
+    (ROOT / "doc" / f"{label}_压力测试报告_{stamp}.md").write_text(
         "\n".join(lines), encoding="utf-8"
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
