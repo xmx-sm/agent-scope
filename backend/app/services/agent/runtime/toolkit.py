@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import os
 import re
 from typing import Any, Awaitable, Callable
@@ -87,7 +88,10 @@ def _sandbox_tool_files(fn: Callable[..., Awaitable[Any]], workspace: str,
                     "data": None,
                     "message": f"错误：文件路径必须位于工作目录内（{read_root}）",
                 }
-        return await fn(**kwargs)
+        params = inspect.signature(fn).parameters
+        if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            return await fn(**kwargs)
+        return await fn(kwargs)
 
     return call
 
@@ -99,11 +103,17 @@ def _scope_tool(fn: Callable[..., Awaitable[Any]], name: str, description: str,
     """
     async def call(**kwargs):
         """包装 scope 工具并注入服务端身份。"""
-        result = await fn(
-            merge_identity(
-                {"identity": {"user_id": user_id, "_actor_kind": "ai"}, "params": kwargs}
-            )
+        merged = merge_identity(
+            {"identity": {"user_id": user_id, "_actor_kind": "ai"}, "params": kwargs}
         )
+        params = inspect.signature(fn).parameters
+        # 两类工具入口：
+        # - scope 工具：fn(data: dict) 接收单个字典
+        # - 包装函数：fn(**kwargs) 接收平铺参数
+        if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            result = await fn(**merged)
+        else:
+            result = await fn(merged)
         return _redact_obj(result)
 
     schema = {

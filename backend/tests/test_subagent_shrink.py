@@ -96,6 +96,28 @@ def test_subagent_spec_carries_memory_when_enabled():
     assert "memory" not in off
 
 
+def test_scope_tool_supports_dict_and_kwargs_entries():
+    from app.services.agent.runtime.toolkit import _scope_tool
+
+    async def dict_entry(data):
+        return {"code": 200, "data": data, "message": "ok"}
+
+    async def kwargs_entry(**kwargs):
+        return {"code": 200, "data": kwargs, "message": "ok"}
+
+    dict_tool = _scope_tool(dict_entry, "dict_tool", "dict", "uid")
+    kwargs_tool = _scope_tool(kwargs_entry, "kwargs_tool", "kwargs", "uid")
+
+    import asyncio
+
+    dict_result = asyncio.run(dict_tool._func(function="x", foo="bar"))
+    kwargs_result = asyncio.run(kwargs_tool._func(function="x", foo="bar"))
+    assert dict_result["code"] == 200
+    assert dict_result["data"]["function"] == "x"
+    assert dict_result["data"]["user_id"] == "uid"
+    assert kwargs_result["data"]["function"] == "x"
+
+
 def test_self_service_groups_only_include_enabled_tools():
     from app.services.agent.resources.self_service_tools import (
         build_a2a_config_group,
