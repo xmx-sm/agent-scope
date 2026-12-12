@@ -1,0 +1,161 @@
+"""公司默认配置（公司管理员）与公司管理（平台超管）路由。"""
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db
+from app.core.deps import ApiError, SuperAdmin, ok, require_permission
+from app.models import User
+from app.services.config import tenant_config as tc_service
+from app.services.system import tenant as tenant_service
+from app.services.account.user import command as user_command
+
+router = APIRouter(tags=["公司"])
+
+
+class TenantConfigIn(BaseModel):
+    value: object
+
+
+class TenantIn(BaseModel):
+    name: str | None = None
+    plan: str | None = None
+    is_active: bool | None = None
+
+
+class TenantDeleteIn(BaseModel):
+    confirm_name: str
+
+
+class TenantMemberIn(BaseModel):
+    username: str
+    password: str
+    nickname: str | None = None
+    email: str | None = None
+    role: str = "user"
+    leader_id: str | None = None
+
+
+class ResetPwdIn(BaseModel):
+    new_password: str
+
+
+# ==================== 公司默认配置（公司管理员） ====================
+
+
+def _tenant_id(user) -> str:
+    if not user.tenant_id:
+        raise ApiError("平台超管请使用全局默认配置", code=400)
+    return user.tenant_id
+
+
+@router.get("/tenant/configs")
+async def list_tenant_configs(
+    user: User = Depends(require_permission("tenant.settings")),
+    db: AsyncSession = Depends(get_db),
+):
+    return ok(await tc_service.async_list_tenant_configs({"session": db, "tenant_id": _tenant_id(user)}))
+
+
+@router.put("/tenant/configs/{key}")
+async def update_tenant_config(
+    key: str,
+    body: TenantConfigIn,
+    user: User = Depends(require_permission("tenant.settings")),
+    db: AsyncSession = Depends(get_db),
+):
+    return ok(
+        await tc_service.async_update_tenant_config(
+            {"session": db, "tenant_id": _tenant_id(user), "key": key,
+             "value": body.value, "operator_id": user.id}
+        ),
+        "公司默认已保存",
+    )
+
+
+@router.post("/tenant/configs/{key}/reset")
+async def reset_tenant_config(
+    key: str,
+    user: User = Depends(require_permission("tenant.settings")),
+    db: AsyncSession = Depends(get_db),
+):
+    return ok(
+        await tc_service.async_reset_tenant_config(
+            {"session": db, "tenant_id": _tenant_id(user), "key": key}
+        ),
+        "已回退全局默认",
+    )
+
+
+# ==================== 公司管理（平台超管） ====================
+
+
+@router.get("/admin/tenants")
+async def list_tenants(_: SuperAdmin, db: AsyncSession = Depends(get_db)):
+    return ok(await tenant_service.async_list_tenants({"session": db}))
+
+
+@router.post("/admin/tenants")
+async def create_tenant(body: TenantIn, _: SuperAdmin, db: AsyncSession = Depends(get_db)):
+    return ok(await tenant_service.async_create_tenant({"session": db, "data": body.model_dump()}), "公司已创建")
+
+
+@router.put("/admin/tenants/{tenant_id}")
+async def update_tenant(
+    tenant_id: str, body: TenantIn, _: SuperAdmin, db: AsyncSession = Depends(get_db)
+):
+    return ok(
+        await tenant_service.async_update_tenant(
+            {"session": db, "tenant_id": tenant_id, "data": body.model_dump(exclude_unset=True)}
+        ),
+        "公司已更新",
+    )
+
+
+@router.delete("/admin/tenants/{tenant_id}")
+async def delete_tenant(
+    tenant_id: str, body: TenantDeleteIn, _: SuperAdmin, db: AsyncSession = Depends(get_db)
+):
+    return ok(
+        await tenant_service.async_delete_tenant(
+            {"session": db, "tenant_id": tenant_id, "confirm_name": body.confirm_name}
+        ),
+        "公司已删除",
+    )
+
+
+@router.get("/admin/tenants/{tenant_id}/members")
+async def tenant_members(tenant_id: str, _: SuperAdmin, db: AsyncSession = Depends(get_db)):
+    return ok(await tenant_service.async_tenant_members({"session": db, "tenant_id": tenant_id}))
+
+
+@router.post("/admin/tenants/{tenant_id}/members")
+async def create_tenant_member(
+    tenant_id: str, body: TenantMemberIn, _: SuperAdmin, db: AsyncSession = Depends(get_db)
+):
+    data = body.model_dump()
+    data["tenant_id"] = tenant_id
+    return ok(await user_command.async_create_user({"session": db, "data": data, "operator": None}), "成员已创建")
+
+
+@router.delete("/admin/tenants/{tenant_id}/members/{user_id}")
+async def delete_tenant_member(
+    tenant_id: str, user_id: str, _: SuperAdmin, db: AsyncSession = Depends(get_db)
+):
+    return ok(
+        await tenant_service.async_delete_tenant_member(
+            {"session": db, "tenant_id": tenant_id, "user_id": user_id}
+        ),
+        "成员已删除",
+    )
+
+
+@router.post("/admin/tenants/{tenant_id}/members/{user_id}/reset-password")
+async def reset_tenant_member_password(
+    tenant_id: str, user_id: str, body: ResetPwdIn, operator: SuperAdmin, db: AsyncSession = Depends(get_db)
+):
+    await user_command.async_reset_password(
+        {"session": db, "user_id": user_id, "new_password": body.new_password, "operator": operator}
+    )
+    return ok(None, "密码已重置")

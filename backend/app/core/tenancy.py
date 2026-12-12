@@ -49,7 +49,15 @@ TENANT_TABLES: tuple[str, ...] = (
     "roundtable_configs",
     "roundtable_members",
     "model_presets",
+    "tenant_configs",
 )
+
+# 公司管理员可覆盖的业务默认前缀（排除平台安全/注册/限流/运行时/站点等）
+_TENANT_OVERRIDABLE_PREFIXES = ("ai.", "agent.", "rag.", "mail.", "db.default_")
+
+
+def tenant_overridable(key: str) -> bool:
+    return key.startswith(_TENANT_OVERRIDABLE_PREFIXES)
 
 
 def set_context(tenant_id: str | None, bypass: bool = False):

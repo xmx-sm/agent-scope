@@ -143,6 +143,18 @@ const routes = [
       },
       { path: 'admin', redirect: '/admin/users' },
       {
+        path: 'tenant/config',
+        name: 'TenantConfig',
+        component: () => import('../views/admin/TenantConfig.vue'),
+        meta: { title: '公司默认配置', permission: 'tenant.settings' }
+      },
+      {
+        path: 'admin/tenants',
+        name: 'TenantManage',
+        component: () => import('../views/admin/TenantManage.vue'),
+        meta: { title: '公司管理', permission: 'admin.users', superAdminOnly: true }
+      },
+      {
         path: 'admin/users',
         name: 'UserManage',
         component: () => import('../views/admin/UserManage.vue'),

@@ -36,7 +36,7 @@ from app.models.access import (
     UserToolPermission,
 )
 from app.models.integrations import BotSessionMap, UserBot
-from app.models.system import Menu, RolePermission, SystemConfig, UserMenuPref
+from app.models.system import Menu, RolePermission, SystemConfig, TenantConfig, UserMenuPref
 
 __all__ = [
     "AgentConversation",
@@ -77,6 +77,7 @@ __all__ = [
     "RolePermission",
     "Menu",
     "UserMenuPref",
+    "TenantConfig",
     "Tenant",
     "new_id",
     "utc_now",

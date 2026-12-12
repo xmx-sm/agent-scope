@@ -17,13 +17,32 @@ from app.utils.runtime_config import invalidate_runtime_config
 
 
 async def async_get_config(params: dict) -> Any:
-    """读取配置。
+    """读取配置。优先级：公司覆盖（业务默认键）> 全局 system_configs > 内置默认。
 
     参数：session / key / default
     """
     session: AsyncSession = params["session"]
     key: str = params["key"]
     default = params.get("default")
+
+    from app.core.tenancy import current_tenant, tenant_overridable
+    from app.models import TenantConfig
+
+    tid = current_tenant()
+    if tid and tenant_overridable(key):
+        override = (
+            await session.execute(
+                select(TenantConfig).where(
+                    TenantConfig.tenant_id == tid, TenantConfig.key == key
+                )
+            )
+        ).scalar_one_or_none()
+        if override is not None:
+            try:
+                return json.loads(override.value)
+            except (ValueError, TypeError):
+                return override.value
+
     row = await session.get(SystemConfig, key)
     if row is None:
         return default if default is not None else CONFIG_BY_KEY.get(key, {}).get("value", default)
