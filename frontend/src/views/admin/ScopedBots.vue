@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <h2 class="page-title">公司 / 部门机器人</h2>
-    <p class="page-desc">公司管理员管理本公司/部门机器人。消息按发送者本人权限执行（须绑定平台用户且为成员）。长连接进程由平台超管启停。</p>
+    <p class="page-desc">公司管理员管理本公司/部门机器人；平台超管创建时需选择所属公司。消息按发送者本人权限执行（须绑定平台用户且为成员）。长连接进程由平台超管启停。</p>
 
     <div class="toolbar">
       <el-button type="primary" @click="openCreate">新建机器人</el-button>
@@ -10,6 +10,7 @@
 
     <el-table :data="bots" v-loading="loading" border stripe>
       <el-table-column prop="name" label="名称" min-width="140" />
+      <el-table-column v-if="auth.isSuperAdmin" prop="tenant_name" label="公司" min-width="140" />
       <el-table-column prop="platform" label="平台" width="100" />
       <el-table-column label="范围" width="100">
         <template #default="{ row }">{{ row.scope_type === 'tenant' ? '公司' : '部门' }}</template>
@@ -32,6 +33,17 @@
     <el-dialog v-model="createVisible" title="新建公司/部门机器人" width="460px">
       <el-form label-width="90px">
         <el-form-item label="名称"><el-input v-model="form.name" /></el-form-item>
+        <el-form-item v-if="auth.isSuperAdmin" label="公司" required>
+          <el-select v-model="form.tenant_id" style="width: 100%" placeholder="请选择公司" @change="onTenantChange">
+            <el-option
+              v-for="t in tenants"
+              :key="t.id"
+              :label="t.name"
+              :value="t.id"
+              :disabled="!t.is_active"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="平台">
           <el-select v-model="form.platform" style="width: 100%">
             <el-option label="通用 Webhook" value="webhook" />
@@ -47,7 +59,7 @@
           </el-select>
         </el-form-item>
         <el-form-item v-if="form.scope_type === 'department'" label="部门">
-          <el-select v-model="form.scope_id" style="width: 100%">
+          <el-select v-model="form.scope_id" style="width: 100%" placeholder="请选择部门">
             <el-option v-for="d in departments" :key="d.id" :label="d.name" :value="d.id" />
           </el-select>
         </el-form-item>
@@ -89,14 +101,25 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../../utils/api'
+import { useAuthStore } from '../../stores/auth'
 
+const auth = useAuthStore()
 const bots = ref([])
+const tenants = ref([])
 const departments = ref([])
 const members = ref([])
 const loading = ref(false)
 const createVisible = ref(false)
 const saving = ref(false)
-const form = reactive({ name: '', platform: 'webhook', scope_type: 'tenant', scope_id: '', mode: 'callback', tools_enabled: false })
+const form = reactive({
+  name: '',
+  platform: 'webhook',
+  tenant_id: '',
+  scope_type: 'tenant',
+  scope_id: '',
+  mode: 'callback',
+  tools_enabled: false
+})
 const identityVisible = ref(false)
 const currentBot = ref(null)
 const identities = ref([])
@@ -106,16 +129,57 @@ async function load() {
   loading.value = true
   try { bots.value = await api.get('/bots/scoped') } catch { /* ignore */ } finally { loading.value = false }
 }
-async function openCreate() {
-  Object.assign(form, { name: '', platform: 'webhook', scope_type: 'tenant', scope_id: '', mode: 'callback', tools_enabled: false })
+
+async function loadDepartments(tenantId = '') {
+  if (auth.isSuperAdmin) {
+    if (!tenantId) {
+      departments.value = []
+      return
+    }
+    try { departments.value = await api.get(`/admin/tenants/${tenantId}/departments`) } catch { departments.value = [] }
+    return
+  }
   try { departments.value = await api.get('/tenant/departments') } catch { departments.value = [] }
+}
+
+async function openCreate() {
+  Object.assign(form, {
+    name: '',
+    platform: 'webhook',
+    tenant_id: '',
+    scope_type: 'tenant',
+    scope_id: '',
+    mode: 'callback',
+    tools_enabled: false
+  })
+  if (auth.isSuperAdmin) {
+    try { tenants.value = await api.get('/admin/tenants') } catch { tenants.value = [] }
+  }
+  await loadDepartments(form.tenant_id)
   createVisible.value = true
 }
+
+function onTenantChange(tenantId) {
+  form.scope_id = ''
+  loadDepartments(tenantId)
+}
+
 async function create() {
   if (!form.name.trim()) return ElMessage.warning('请输入名称')
+  if (auth.isSuperAdmin && !form.tenant_id) return ElMessage.warning('请选择机器人所属公司')
+  if (form.scope_type === 'department' && !form.scope_id) return ElMessage.warning('请选择部门')
   saving.value = true
   try {
-    await api.post('/bots/scoped', { ...form, scope_id: form.scope_type === 'department' ? form.scope_id : null })
+    const payload = {
+      name: form.name,
+      platform: form.platform,
+      scope_type: form.scope_type,
+      scope_id: form.scope_type === 'department' ? form.scope_id : null,
+      mode: form.mode,
+      tools_enabled: form.tools_enabled
+    }
+    if (auth.isSuperAdmin) payload.tenant_id = form.tenant_id
+    await api.post('/bots/scoped', payload)
     createVisible.value = false
     ElMessage.success('机器人已创建')
     await load()
@@ -132,7 +196,12 @@ async function openIdentity(row) {
   currentBot.value = row
   identityVisible.value = true
   bindForm.im_sender_id = ''; bindForm.user_id = ''
-  try { members.value = await api.get('/tenant/members') } catch { members.value = [] }
+  try {
+    const url = auth.isSuperAdmin
+      ? `/admin/tenants/${row.tenant_id}/members`
+      : '/tenant/members'
+    members.value = await api.get(url)
+  } catch { members.value = [] }
   await loadIdentities()
 }
 async function loadIdentities() {

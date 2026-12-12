@@ -34,6 +34,39 @@ async def create_bot(
     return ok(await service.async_create({"session": db, "user": user, "data": body.model_dump()}))
 
 
+# ==================== 公司/部门机器人（公司管理员/超管） ====================
+# 注意：/bots/scoped 必须先于 /bots/{bot_id} 注册，否则会被动态路由吞掉。
+
+
+class ScopedBotIn(BaseModel):
+    name: str
+    platform: str = "webhook"
+    scope_type: str = "tenant"
+    scope_id: str | None = None
+    # 平台超管创建时指定公司；公司管理员忽略此字段，固定使用本人公司
+    tenant_id: str | None = None
+    mode: str = "callback"
+    tools_enabled: bool = False
+    timeout_seconds: int = 120
+
+
+@router.get("/bots/scoped")
+async def list_scoped_bots(
+    user: User = Depends(require_permission("tenant.org")),
+    db: AsyncSession = Depends(get_db),
+):
+    return ok(await scoped_service.async_list_scoped({"session": db, "user": user}))
+
+
+@router.post("/bots/scoped")
+async def create_scoped_bot(
+    body: ScopedBotIn,
+    user: User = Depends(require_permission("tenant.org")),
+    db: AsyncSession = Depends(get_db),
+):
+    return ok(await scoped_service.async_create_scoped({"session": db, "user": user, "data": body.model_dump()}), "机器人已创建")
+
+
 @router.get("/bots/{bot_id}")
 async def get_bot(
     bot_id: str,
@@ -93,17 +126,7 @@ async def bot_webhook(bot_id: str, request: Request):
     return ok(await webhook.async_handle_webhook({"request": request, "bot_id": bot_id}))
 
 
-# ==================== 公司/部门机器人（公司管理员/超管） ====================
-
-
-class ScopedBotIn(BaseModel):
-    name: str
-    platform: str = "webhook"
-    scope_type: str = "tenant"
-    scope_id: str | None = None
-    mode: str = "callback"
-    tools_enabled: bool = False
-    timeout_seconds: int = 120
+# ==================== 公司/部门机器人：更新 / 身份绑定 ====================
 
 
 class ScopedBotUpdateIn(BaseModel):
@@ -116,23 +139,6 @@ class ScopedBotUpdateIn(BaseModel):
 class BindIdentityIn(BaseModel):
     im_sender_id: str
     user_id: str
-
-
-@router.get("/bots/scoped")
-async def list_scoped_bots(
-    user: User = Depends(require_permission("tenant.org")),
-    db: AsyncSession = Depends(get_db),
-):
-    return ok(await scoped_service.async_list_scoped({"session": db, "user": user}))
-
-
-@router.post("/bots/scoped")
-async def create_scoped_bot(
-    body: ScopedBotIn,
-    user: User = Depends(require_permission("tenant.org")),
-    db: AsyncSession = Depends(get_db),
-):
-    return ok(await scoped_service.async_create_scoped({"session": db, "user": user, "data": body.model_dump()}), "机器人已创建")
 
 
 @router.patch("/bots/scoped/{bot_id}")

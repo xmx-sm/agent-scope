@@ -67,9 +67,6 @@ SEED_MENUS: list[dict[str, Any]] = [
     {"key": "menu.roundtable", "parent_key": "group.agent", "title": "圆桌论坛",
      "path": "/agent-roundtable", "icon": "Reading", "permission": "ai.use",
      "super_only": False, "sort_order": 46},
-    {"key": "menu.bots", "parent_key": "group.agent", "title": "机器人",
-     "path": "/agent-bots", "icon": "ChatLineSquare", "permission": "bots.manage",
-     "super_only": False, "sort_order": 42},
     {"key": "menu.approvals", "parent_key": "group.agent", "title": "工具审批",
      "path": "/tool-approvals", "icon": "Checked", "permission": "permissions.team",
      "super_only": False, "leader_only": True, "sort_order": 41},
@@ -214,11 +211,13 @@ async def async_seed(params: dict) -> None:
         created_configs += 1
 
     created_menus = 0
-    layout_marker = await session.get(SystemConfig, "__meta.menu_layout_v8")
+    layout_marker = await session.get(SystemConfig, "__meta.menu_layout_v9")
     if layout_marker is None:
         legacy_keys = [
             "group.permissions", "menu.settings", "menu.team_permissions", "menu.admin",
             "menu.config", "menu.subagents", "menu.super_agent", "menu.skills", "menu.mcp",
+            # 个人机器人页已并入公司/部门机器人，移除旧菜单
+            "menu.bots",
         ]
         for key in legacy_keys:
             row = (
@@ -237,8 +236,8 @@ async def async_seed(params: dict) -> None:
                         setattr(row, field, value)
         session.add(
             SystemConfig(
-                key="__meta.menu_layout_v8",
-                value='"8"',
+                key="__meta.menu_layout_v9",
+                value='"9"',
                 label="内部：菜单布局版本",
                 description="内部迁移标记，不在默认设置中展示",
                 value_type="string",

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import ApiError
-from app.models import BotIdentityMap, Department, User, UserBot
+from app.models import BotIdentityMap, Department, Tenant, User, UserBot
 from app.services.integrations.bots.service import _public
 from app.utils.secret_box import encrypt_secret
 import secrets
@@ -31,28 +31,44 @@ def _can_manage(user: User, bot: UserBot | None, scope_type: str, scope_id: str 
 
 
 async def async_create_scoped(params: dict) -> dict:
-    """创建公司/部门 bot。参数：session / user / data。"""
+    """创建公司/部门 bot。参数：session / user / data。
+
+    平台超管必须显式指定 tenant_id（为哪家公司创建）；公司管理员固定为本公司。
+    """
     session: AsyncSession = params["session"]
     user: User = params["user"]
     data: dict = params["data"]
     scope_type = str(data.get("scope_type") or "tenant")
     if scope_type not in ("tenant", "department"):
         raise ApiError("scope_type 只支持 tenant/department")
+
+    if user.is_platform_admin:
+        tenant_id = str(data.get("tenant_id") or "").strip()
+        if not tenant_id:
+            raise ApiError("请选择机器人所属公司")
+        tenant = await session.get(Tenant, tenant_id)
+        if tenant is None:
+            raise ApiError("公司不存在", code=404)
+        if not tenant.is_active:
+            raise ApiError("该公司已停用", code=400)
+    else:
+        if not user.tenant_id:
+            raise ApiError("当前账号未归属公司", code=403)
+        tenant_id = user.tenant_id
+
     if scope_type == "tenant":
-        scope_id = data.get("scope_id") or user.tenant_id
-        if not user.is_platform_admin and scope_id != user.tenant_id:
-            raise ApiError("只能管理本公司的机器人", code=403)
-        tenant_id = scope_id
+        scope_id = tenant_id
     else:
         scope_id = data.get("scope_id")
         dept = await session.get(Department, scope_id)
         if dept is None:
             raise ApiError("部门不存在", code=404)
-        if not user.is_platform_admin and dept.tenant_id != user.tenant_id:
-            raise ApiError("只能管理本公司的部门机器人", code=403)
-        tenant_id = dept.tenant_id
-    if not _can_manage(user, None, scope_type, scope_id):
-        raise ApiError("无权创建该范围机器人", code=403)
+        if dept.tenant_id != tenant_id:
+            raise ApiError("部门不属于所选公司", code=403)
+
+    name = str(data.get("name") or "").strip()
+    if not name:
+        raise ApiError("机器人名称不能为空")
     mode = str(data.get("mode") or "callback")
     if mode not in ("callback", "stream"):
         raise ApiError("mode 只支持 callback/stream")
@@ -60,7 +76,7 @@ async def async_create_scoped(params: dict) -> dict:
     row = UserBot(
         user_id=user.id,
         tenant_id=tenant_id,
-        name=str(data.get("name") or "").strip()[:100],
+        name=name[:100],
         platform=str(data.get("platform") or "webhook"),
         scope_type=scope_type,
         scope_id=scope_id,
@@ -85,7 +101,23 @@ async def async_list_scoped(params: dict) -> list[dict]:
     if not user.is_platform_admin:
         stmt = stmt.where(UserBot.tenant_id == user.tenant_id)
     rows = (await session.execute(stmt.order_by(UserBot.created_at.desc()))).scalars().all()
-    return [{**_public(r), "scope_type": r.scope_type, "scope_id": r.scope_id, "mode": r.mode} for r in rows]
+    tenant_ids = {r.tenant_id for r in rows if r.tenant_id}
+    tenant_names: dict[str, str] = {}
+    if tenant_ids:
+        tenant_names = dict(
+            (await session.execute(select(Tenant.id, Tenant.name).where(Tenant.id.in_(tenant_ids)))).all()
+        )
+    return [
+        {
+            **_public(r),
+            "scope_type": r.scope_type,
+            "scope_id": r.scope_id,
+            "mode": r.mode,
+            "tenant_id": r.tenant_id,
+            "tenant_name": tenant_names.get(r.tenant_id or "", ""),
+        }
+        for r in rows
+    ]
 
 
 async def _get_scoped(session: AsyncSession, user: User, bot_id: str) -> UserBot:

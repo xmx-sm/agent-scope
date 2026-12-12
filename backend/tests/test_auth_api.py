@@ -251,6 +251,48 @@ def test_bot_management_is_user_scoped(client):
             client.delete(f"/api/admin/users/{other_id}", headers=auth_headers(admin))
 
 
+def test_scoped_bot_create_requires_tenant_for_platform_admin(client):
+    admin = login(client, settings.seed_admin_username, settings.seed_admin_password)
+    headers = auth_headers(admin)
+
+    missing = client.post(
+        "/api/bots/scoped",
+        json={"name": "未选公司的机器人", "scope_type": "tenant"},
+        headers=headers,
+    )
+    assert missing.status_code == 400
+    assert "公司" in missing.json()["msg"]
+
+    tenant_name = f"scoped-bot-{uuid.uuid4().hex[:8]}"
+    tenant = client.post(
+        "/api/admin/tenants", json={"name": tenant_name}, headers=headers
+    ).json()["data"]
+    try:
+        created = client.post(
+            "/api/bots/scoped",
+            json={"name": "公司机器人", "scope_type": "tenant", "tenant_id": tenant["id"]},
+            headers=headers,
+        )
+        assert created.status_code == 200
+        bot = created.json()["data"]
+        assert bot["scope_type"] == "tenant"
+        assert bot["scope_id"] == tenant["id"]
+
+        list_resp = client.get("/api/bots/scoped", headers=headers)
+        assert list_resp.status_code == 200, list_resp.text
+        listed = list_resp.json()["data"]
+        row = next(item for item in listed if item["id"] == bot["id"])
+        assert row["tenant_id"] == tenant["id"]
+        assert row["tenant_name"] == tenant_name
+    finally:
+        client.request(
+            "DELETE",
+            f"/api/admin/tenants/{tenant['id']}",
+            json={"confirm_name": tenant_name},
+            headers=headers,
+        )
+
+
 def test_bot_webhook_signature_dedupe_and_session_isolation(client, monkeypatch):
     from app.services.integrations.bots import webhook
 
