@@ -90,6 +90,9 @@ def is_bypass() -> bool:
 
 
 async def apply_guc(conn, tenant_id: str | None, bypass: bool) -> None:
+    # 仅 PostgreSQL 支持 RLS GUC；SQLite（测试）跳过，隔离由应用层 user_id 保证。
+    if conn.dialect.name != "postgresql":
+        return
     # SET 不接受绑定参数；用 set_config(..., false) 设会话级 GUC（跨 commit 保持）。
     await conn.execute(
         text("SELECT set_config('app.bypass_rls', :b, false)"),
@@ -102,6 +105,8 @@ async def apply_guc(conn, tenant_id: str | None, bypass: bool) -> None:
 
 
 async def reset_guc(conn) -> None:
+    if conn.dialect.name != "postgresql":
+        return
     await conn.execute(text("RESET app.tenant_id"))
     await conn.execute(text("RESET app.bypass_rls"))
 

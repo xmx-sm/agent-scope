@@ -71,6 +71,8 @@ class _State:
     events: list[str] = field(default_factory=list)
     done: bool = False
     task: asyncio.Task | None = None
+    buffered_bytes: int = 0
+    max_buffer_bytes: int = 2 * 1024 * 1024
     # 跨 worker 续传游标（Redis Stream id）
     cursor: str = "0-0"
 
@@ -113,32 +115,28 @@ async def _build_state(params: dict) -> _State:
 
 async def _redis_consume(state: _State, redis, token: str) -> None:
     ev_key = _ev_key(state.conversation_id)
-    try:
-        async for event in _generator(state):
-            await redis.xadd(ev_key, {"e": event}, maxlen=state.max_event_count, approximate=True)
-            await redis.expire(ev_key, state.retention_seconds)
-            if _is_terminal(event):
-                break
-    except asyncio.CancelledError:
-        raise
-    except Exception as exc:  # noqa: BLE001
-        await redis.xadd(ev_key, {"e": _error(f"生成中断：{exc}")}, maxlen=state.max_event_count, approximate=True)
-    finally:
-        await redis.set(_done_key(state.conversation_id), "1", ex=state.retention_seconds)
-        # 运行锁缩短到保留期，has_stream 依据 done 标记判否
-        await redis.expire(_run_key(state.conversation_id), state.retention_seconds)
-        release_runtime_slot("ai_stream")
+    async for event in _generator(state):
+        await redis.xadd(ev_key, {"e": event}, maxlen=state.max_event_count, approximate=True)
+        await redis.expire(ev_key, state.retention_seconds)
+        if _is_terminal(event):
+            break
 
 
 async def _redis_run(state: _State, redis, token: str) -> None:
+    cid = state.conversation_id
     try:
         await asyncio.wait_for(_redis_consume(state, redis, token), timeout=state.max_duration_seconds)
     except asyncio.TimeoutError:
-        await redis.xadd(_ev_key(state.conversation_id), {"e": _error("AI 生成超时，任务已结束")})
-        await redis.set(_done_key(state.conversation_id), "1", ex=state.retention_seconds)
-        release_runtime_slot("ai_stream")
+        await redis.xadd(_ev_key(cid), {"e": _error("AI 生成超时，任务已结束")})
     except asyncio.CancelledError:
         raise
+    except Exception as exc:  # noqa: BLE001
+        await redis.xadd(_ev_key(cid), {"e": _error(f"生成中断：{exc}")})
+    finally:
+        # 先写终止标记再删运行锁：保留事件供续传，但释放锁让本会话可发起下一条消息。
+        await redis.set(_done_key(cid), "1", ex=state.retention_seconds)
+        await redis.delete(_run_key(cid))
+        release_runtime_slot("ai_stream")
 
 
 async def _redis_read(state: _State, redis) -> AsyncGenerator[str, None]:
@@ -218,15 +216,26 @@ _states: dict[str, _State] = {}
 _lock = asyncio.Lock()
 
 
-def _local_append(state: _State, event: str, terminal: bool = False) -> None:
+def _append_event(state: _State, event: str, terminal: bool = False) -> bool:
+    """追加事件；非终止事件超缓冲上限时结束本次生成（进程内回退）。"""
+    size = len(event.encode("utf-8"))
+    if not terminal and state.buffered_bytes + size > state.max_buffer_bytes:
+        stopped = _error("生成内容超过续传缓冲上限，请从消息列表查看已保存内容")
+        state.events.append(stopped)
+        state.buffered_bytes += len(stopped.encode("utf-8"))
+        state.done = True
+        return False
     state.events.append(event)
+    state.buffered_bytes += size
     if terminal:
         state.done = True
+    return True
 
 
 async def _local_consume(state: _State) -> None:
     async for event in _generator(state):
-        _local_append(state, event, terminal=_is_terminal(event))
+        if not _append_event(state, event, terminal=_is_terminal(event)):
+            return
         if state.done:
             return
 
@@ -235,11 +244,11 @@ async def _local_run(state: _State) -> None:
     try:
         await asyncio.wait_for(_local_consume(state), timeout=state.max_duration_seconds)
     except asyncio.TimeoutError:
-        _local_append(state, _error("AI 生成超时，任务已结束"), terminal=True)
+        _append_event(state, _error("AI 生成超时，任务已结束"), terminal=True)
     except asyncio.CancelledError:
         raise
     except Exception as exc:  # noqa: BLE001
-        _local_append(state, _error(f"生成中断：{exc}"), terminal=True)
+        _append_event(state, _error(f"生成中断：{exc}"), terminal=True)
     finally:
         state.done = True
         release_runtime_slot("ai_stream")
