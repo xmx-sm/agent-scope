@@ -19,7 +19,7 @@ export const useAuthStore = defineStore('auth', () => {
   const menus = ref(readJSON('menus', []))
 
   const isLoggedIn = computed(() => Boolean(accessToken.value))
-  const isSuperAdmin = computed(() => user.value?.role === 'super_admin')
+  const isSuperAdmin = computed(() => Boolean(user.value?.is_platform_admin))
   const isAdmin = computed(() => ['super_admin', 'admin'].includes(user.value?.role))
 
   function persistTokens(data) {
@@ -40,6 +40,19 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function login(account, password) {
     const data = await api.post('/auth/login', { account, password })
+    if (data.need_select) {
+      return data
+    }
+    persistTokens(data)
+    await fetchMe()
+    return data
+  }
+
+  async function selectTenant(selectionToken, tenantId) {
+    const data = await api.post('/auth/login/select', {
+      selection_token: selectionToken,
+      tenant_id: tenantId
+    })
     persistTokens(data)
     await fetchMe()
     return data
@@ -101,6 +114,7 @@ export const useAuthStore = defineStore('auth', () => {
     isSuperAdmin,
     isAdmin,
     login,
+    selectTenant,
     register,
     fetchMe,
     fetchMenus,

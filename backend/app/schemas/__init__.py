@@ -14,6 +14,7 @@ from app.schemas.access import (
 from app.schemas.account import (
     ChangePasswordIn,
     LoginIn,
+    LoginSelectIn,
     PermissionUpdateIn,
     ProfileUpdateIn,
     RefreshIn,
@@ -63,6 +64,7 @@ __all__ = [
     "ModelTestIn",
     "UserAgentConfigIn",
     "LoginIn",
+    "LoginSelectIn",
     "RefreshIn",
     "ChangePasswordIn",
     "ProfileUpdateIn",

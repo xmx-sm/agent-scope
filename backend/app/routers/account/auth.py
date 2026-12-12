@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.deps import CurrentUser, get_bypass_db, ok
-from app.schemas import ChangePasswordIn, LoginIn, RefreshIn, RegisterIn
+from app.schemas import ChangePasswordIn, LoginIn, LoginSelectIn, RefreshIn, RegisterIn
 from app.services.account.auth import login as login_service
 from app.services.account.auth import password as password_service
 from app.services.account.auth import register as register_service
@@ -40,6 +40,14 @@ async def login(body: LoginIn, request: Request, db: AsyncSession = Depends(get_
             "password": body.password,
             "ip": _client_ip(request),
         }
+    )
+    return ok(result, "登录成功")
+
+
+@router.post("/login/select")
+async def login_select(body: LoginSelectIn, db: AsyncSession = Depends(get_bypass_db)):
+    result = await login_service.async_select_tenant(
+        {"session": db, "selection_token": body.selection_token, "tenant_id": body.tenant_id}
     )
     return ok(result, "登录成功")
 

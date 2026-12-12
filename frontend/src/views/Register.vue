@@ -16,6 +16,9 @@
         <el-form-item label="昵称" prop="nickname">
           <el-input v-model="form.nickname" size="large" placeholder="选填，默认与用户名一致" />
         </el-form-item>
+        <el-form-item label="企业名称" prop="tenant_name">
+          <el-input v-model="form.tenant_name" size="large" placeholder="选填，注册即创建你的企业" />
+        </el-form-item>
         <el-form-item label="邮箱" prop="email">
           <el-input v-model="form.email" size="large" placeholder="选填" />
         </el-form-item>
@@ -50,7 +53,7 @@ const auth = useAuthStore()
 const formRef = ref()
 const loading = ref(false)
 const site = reactive({ site_name: 'Agent Scope', allow_register: true })
-const form = reactive({ username: '', nickname: '', email: '', password: '', confirm: '' })
+const form = reactive({ username: '', nickname: '', tenant_name: '', email: '', password: '', confirm: '' })
 
 const rules = {
   username: [
@@ -91,6 +94,7 @@ async function submit() {
     await auth.register({
       username: form.username.trim(),
       nickname: form.nickname.trim() || null,
+      tenant_name: form.tenant_name.trim() || null,
       email: form.email.trim() || null,
       password: form.password
     })

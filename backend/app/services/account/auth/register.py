@@ -1,16 +1,16 @@
-"""注册业务。"""
+"""注册业务：自助开户（建身份 + 租户 + 成员），支持同身份加入新租户。"""
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import ApiError, user_public
-from app.core.security import hash_password
-from app.models import Tenant, User
+from app.core.security import hash_password, verify_password
+from app.models import Identity, Tenant, User
 from app.services.account.auth.rate_limit import async_rate_limit
 from app.services.account.auth.token import async_issue_tokens
 from app.services.config.service import async_get_config
 from app.services.access.tools.policy import async_apply_new_user
-from app.services.account.user.common import async_assert_unique, clean_optional
+from app.services.account.user.common import clean_optional
 
 
 async def async_register(params: dict) -> dict:
@@ -51,24 +51,38 @@ async def async_register(params: dict) -> dict:
     if len(password) < min_length:
         raise ApiError(f"密码长度不能少于 {min_length} 位")
 
-    await async_assert_unique(
-        {"session": session, "username": username, "email": email, "phone": phone}
-    )
-    if (await session.execute(select(User.id).where(User.nickname == nickname))).first():
-        raise ApiError("该昵称已被使用")
+    # 身份级唯一：登录名/邮箱全局唯一。已存在则须密码匹配方可加入新租户。
+    stmt = select(Identity).where(Identity.login_name == username)
+    if email:
+        stmt = select(Identity).where(
+            (Identity.login_name == username) | (Identity.email == email)
+        )
+    identity = (await session.execute(stmt)).scalars().first()
+    if identity is not None:
+        if not verify_password(password, identity.password_hash):
+            raise ApiError("该账号已注册，请直接登录或更换账号/邮箱")
+    else:
+        identity = Identity(
+            login_name=username,
+            email=email,
+            password_hash=hash_password(password),
+            is_active=True,
+        )
+        session.add(identity)
+        await session.flush()
 
-    # 自助开户：注册即创建一个租户，注册者成为该租户的超级管理员（组织管理员）。
     tenant_name = clean_optional({"value": data.get("tenant_name")}) or f"{nickname}的组织"
     tenant = Tenant(name=tenant_name[:120])
     session.add(tenant)
     await session.flush()
 
     user = User(
+        identity_id=identity.id,
         username=username,
         nickname=nickname,
         email=email,
         phone=phone,
-        password_hash=hash_password(password),
+        password_hash=identity.password_hash,
         role="super_admin",
         is_platform_admin=False,
         tenant_id=tenant.id,

@@ -86,3 +86,23 @@ def decode_token(token: str, expected_type: str = "access") -> dict[str, Any] | 
     if payload.get("type") != expected_type:
         return None
     return payload
+
+
+def create_selection_token(identity_id: str) -> str:
+    """身份认证后、选择租户前的短期凭证（5 分钟）。"""
+    now = datetime.now(timezone.utc)
+    return jwt.encode(
+        {"sub": identity_id, "type": "select", "iat": now, "exp": now + timedelta(minutes=5)},
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
+
+
+def decode_selection_token(token: str) -> str | None:
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    except jwt.PyJWTError:
+        return None
+    if payload.get("type") != "select":
+        return None
+    return payload.get("sub")

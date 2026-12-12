@@ -19,10 +19,13 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
+    identity_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("identities.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    username: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     nickname: Mapped[str] = mapped_column(String(100), nullable=False)
-    email: Mapped[str | None] = mapped_column(String(120), unique=True, nullable=True)
-    phone: Mapped[str | None] = mapped_column(String(20), unique=True, nullable=True)
+    email: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     avatar: Mapped[str | None] = mapped_column(String(500), nullable=True)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="user", index=True)

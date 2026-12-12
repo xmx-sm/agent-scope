@@ -42,6 +42,19 @@
         <span v-else>当前未开放注册</span>
       </div>
     </div>
+
+    <el-dialog v-model="picker.visible" title="选择企业" width="380px" :close-on-click-modal="false">
+      <p class="picker-tip">该账号加入了多个企业，请选择要登录的企业：</p>
+      <div
+        v-for="t in picker.tenants"
+        :key="t.user_id"
+        class="picker-item"
+        @click="chooseTenant(t)"
+      >
+        <div class="picker-name">{{ t.tenant_name }}</div>
+        <div class="picker-role">{{ t.nickname }} · {{ roleLabel(t.role) }}</div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -61,6 +74,25 @@ const formRef = ref()
 const loading = ref(false)
 const site = reactive({ site_name: 'Agent Scope', site_description: '', allow_register: true })
 const form = reactive({ account: '', password: '' })
+const picker = reactive({ visible: false, token: '', tenants: [] })
+
+function roleLabel(role) {
+  return { super_admin: '管理员', admin: '主管', user: '成员' }[role] || role
+}
+
+async function chooseTenant(t) {
+  loading.value = true
+  try {
+    await auth.selectTenant(picker.token, t.tenant_id)
+    picker.visible = false
+    ElMessage.success('登录成功')
+    router.replace(route.query.redirect || '/dashboard')
+  } catch {
+    /* 错误提示由拦截器统一处理 */
+  } finally {
+    loading.value = false
+  }
+}
 
 const rules = {
   account: [{ required: true, message: '请输入账号', trigger: 'blur' }],
@@ -88,7 +120,13 @@ async function submit() {
   }
   loading.value = true
   try {
-    await auth.login(form.account.trim(), form.password)
+    const data = await auth.login(form.account.trim(), form.password)
+    if (data.need_select) {
+      picker.token = data.selection_token
+      picker.tenants = data.tenants || []
+      picker.visible = true
+      return
+    }
     ElMessage.success('登录成功')
     router.replace(route.query.redirect || '/dashboard')
   } catch {
@@ -103,5 +141,30 @@ async function submit() {
 .submit-btn {
   width: 100%;
   margin-top: 6px;
+}
+.picker-tip {
+  margin: 0 0 12px;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+.picker-item {
+  padding: 12px 14px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.picker-item:hover {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+.picker-name {
+  font-weight: 600;
+}
+.picker-role {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-top: 2px;
 }
 </style>

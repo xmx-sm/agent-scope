@@ -282,6 +282,7 @@ async def init_db() -> None:
                     )
                 )
             await _migrate_tenancy(conn)
+            await _migrate_identities(conn)
             await _ensure_app_role(conn)
             await _enable_rls(conn)
 
@@ -333,6 +334,45 @@ async def _migrate_tenancy(conn) -> None:
         ),
         {"tid": DEFAULT_TENANT_ID},
     )
+
+
+async def _migrate_identities(conn) -> None:
+    """身份与成员分离：加 users.identity_id，去除全局唯一约束，按 username 回填 identities。"""
+    from app.models.common import new_id
+
+    await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS identity_id VARCHAR(36)"))
+    await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_identity_id ON users (identity_id)"))
+    # 先删 username/email/phone 的全局唯一约束（连同其支撑索引），再删残余独立唯一索引。
+    cons = (await conn.execute(text(
+        "SELECT conname FROM pg_constraint WHERE conrelid='users'::regclass AND contype='u'"
+    ))).scalars().all()
+    for name in cons:
+        cols = (await conn.execute(text(
+            "SELECT a.attname FROM pg_constraint c JOIN unnest(c.conkey) k ON true "
+            "JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k "
+            "WHERE c.conname=:n AND c.conrelid='users'::regclass"
+        ), {"n": name})).scalars().all()
+        if cols and set(cols) <= {"username", "email", "phone"}:
+            await conn.execute(text(f'ALTER TABLE users DROP CONSTRAINT IF EXISTS "{name}"'))
+    idx = (await conn.execute(text(
+        "SELECT indexname FROM pg_indexes WHERE tablename='users' AND indexdef LIKE '%UNIQUE%' "
+        "AND (indexdef LIKE '%username%' OR indexdef LIKE '%email%' OR indexdef LIKE '%phone%')"
+    ))).scalars().all()
+    for name in idx:
+        await conn.execute(text(f'DROP INDEX IF EXISTS "{name}"'))
+    # 回填：存量 user 按 username 生成/复用 identity
+    rows = (await conn.execute(text(
+        "SELECT id, username, email, password_hash, is_active FROM users WHERE identity_id IS NULL"
+    ))).all()
+    for uid, uname, email, ph, active in rows:
+        iid = (await conn.execute(text("SELECT id FROM identities WHERE login_name=:n"), {"n": uname})).scalar()
+        if not iid:
+            await conn.execute(text(
+                "INSERT INTO identities (id, login_name, email, password_hash, is_active, created_at, updated_at) "
+                "VALUES (:id,:n,:e,:p,:a,now(),now()) ON CONFLICT (login_name) DO NOTHING"
+            ), {"id": new_id(), "n": uname, "e": email, "p": ph, "a": active})
+            iid = (await conn.execute(text("SELECT id FROM identities WHERE login_name=:n"), {"n": uname})).scalar()
+        await conn.execute(text("UPDATE users SET identity_id=:i WHERE id=:u"), {"i": iid, "u": uid})
 
 
 async def _ensure_app_role(conn) -> None:

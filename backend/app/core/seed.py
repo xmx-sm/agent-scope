@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models import Menu, RolePermission, SystemConfig, Tenant, User
+from app.models.account.identity import Identity
 from app.core.permissions import DEFAULT_ROLE_PERMISSIONS, PERMISSIONS, ROLE_LABELS
 from app.services.config.meta import CONFIG_DEFINITIONS
 from app.core.security import hash_password
@@ -141,14 +142,26 @@ async def async_seed(params: dict) -> None:
         if exists:
             continue
         is_platform = spec["role"] == "super_admin"
+        pwd_hash = hash_password(settings.seed_admin_password)
+        identity = (
+            await session.execute(select(Identity).where(Identity.login_name == spec["username"]))
+        ).scalar_one_or_none()
+        if identity is None:
+            identity = Identity(
+                login_name=spec["username"], email=spec["email"],
+                password_hash=pwd_hash, is_active=True,
+            )
+            session.add(identity)
+            await session.flush()
         user = User(
+            identity_id=identity.id,
             username=spec["username"],
             nickname=spec["nickname"],
             email=spec["email"],
             role=spec["role"],
             is_platform_admin=is_platform,
             tenant_id=None if is_platform else DEFAULT_TENANT_ID,
-            password_hash=hash_password(settings.seed_admin_password),
+            password_hash=pwd_hash,
             is_active=True,
         )
         session.add(user)

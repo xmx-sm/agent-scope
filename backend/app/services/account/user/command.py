@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import ApiError, user_public
 from app.core.permissions import ROLES
 from app.core.security import hash_password
-from app.models import User
+from app.models import Identity, User
 from app.services.access.tools.policy import async_apply_new_user
 from app.services.account.auth.token import (
     async_bump_token_version,
@@ -35,18 +35,36 @@ async def async_create_user(params: dict) -> dict:
     phone = clean_optional({"value": data.get("phone")})
     nickname = clean_optional({"value": data.get("nickname")}) or username
     await async_assert_unique(
-        {"session": session, "username": username, "email": email, "phone": phone}
+        {"session": session, "username": username, "email": email}
     )
-    if (await session.execute(select(User.id).where(User.nickname == nickname))).first():
+    tenant_id = operator.tenant_id if operator is not None else data.get("tenant_id")
+    nick_stmt = select(User.id).where(User.nickname == nickname)
+    nick_stmt = nick_stmt.where(User.tenant_id.is_(None) if tenant_id is None else User.tenant_id == tenant_id)
+    if (await session.execute(nick_stmt)).first():
         raise ApiError("该昵称已被使用")
 
+    # 身份：已存在则邀请加入本租户，否则新建凭证。
+    stmt = select(Identity).where(Identity.login_name == username)
+    if email:
+        stmt = select(Identity).where((Identity.login_name == username) | (Identity.email == email))
+    identity = (await session.execute(stmt)).scalars().first()
+    if identity is None:
+        identity = Identity(
+            login_name=username, email=email,
+            password_hash=hash_password(data["password"]), is_active=True,
+        )
+        session.add(identity)
+        await session.flush()
+
     user = User(
+        identity_id=identity.id,
         username=username,
         nickname=nickname,
         email=email,
         phone=phone,
-        password_hash=hash_password(data["password"]),
+        password_hash=identity.password_hash,
         role=role,
+        tenant_id=tenant_id,
         leader_id=data.get("leader_id") or None,
         is_active=data.get("is_active", True),
         avatar=clean_optional({"value": data.get("avatar")}),
@@ -124,15 +142,29 @@ async def async_update_user(params: dict) -> dict:
         if field not in data:
             continue
         value = clean_optional({"value": data[field]})
-        if value:
-            conflict = (
-                await session.execute(
-                    select(User.id).where(getattr(User, field) == value, User.id != user.id)
-                )
-            ).first()
-            if conflict:
-                raise ApiError(f"该{label}已被使用")
-        setattr(user, field, value)
+        if field == "email":
+            if value and user.identity_id:
+                conflict = (
+                    await session.execute(
+                        select(Identity.id).where(
+                            Identity.email == value, Identity.id != user.identity_id
+                        )
+                    )
+                ).first()
+                if conflict:
+                    raise ApiError("该邮箱已被使用")
+                identity = await session.get(Identity, user.identity_id)
+                if identity is not None:
+                    identity.email = value
+                members = (
+                    await session.execute(select(User).where(User.identity_id == user.identity_id))
+                ).scalars().all()
+                for m in members:
+                    m.email = value
+            else:
+                user.email = value
+        else:
+            setattr(user, field, value)
 
     if "avatar" in data:
         user.avatar = clean_optional({"value": data["avatar"]})
@@ -202,7 +234,21 @@ async def async_reset_password(params: dict) -> None:
     operator: User | None = params.get("operator")
     if operator is not None and operator.role != "super_admin" and user.role == "super_admin":
         raise ApiError("无权重置超级管理员密码", code=403)
-    user.password_hash = hash_password(params["new_password"])
-    await async_revoke_refresh_tokens({"session": session, "user_id": user.id})
-    await async_bump_token_version(session, user.id)
+    new_hash = hash_password(params["new_password"])
+    if user.identity_id:
+        identity = await session.get(Identity, user.identity_id)
+        if identity is not None:
+            identity.password_hash = new_hash
+        # 同步该身份所有成员行的密码副本，并吊销全部会话
+        members = (
+            await session.execute(select(User).where(User.identity_id == user.identity_id))
+        ).scalars().all()
+        for m in members:
+            m.password_hash = new_hash
+            await async_revoke_refresh_tokens({"session": session, "user_id": m.id})
+            await async_bump_token_version(session, m.id)
+    else:
+        user.password_hash = new_hash
+        await async_revoke_refresh_tokens({"session": session, "user_id": user.id})
+        await async_bump_token_version(session, user.id)
     await session.commit()

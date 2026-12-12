@@ -9,11 +9,17 @@ class RegisterIn(BaseModel):
     password: str = Field(min_length=6, max_length=64)
     email: str | None = Field(default=None, max_length=120)
     phone: str | None = Field(default=None, max_length=20)
+    tenant_name: str | None = Field(default=None, max_length=120)
 
 
 class LoginIn(BaseModel):
     account: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=1, max_length=64)
+
+
+class LoginSelectIn(BaseModel):
+    selection_token: str
+    tenant_id: str | None = None
 
 
 class RefreshIn(BaseModel):
