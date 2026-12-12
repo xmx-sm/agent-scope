@@ -73,6 +73,23 @@ async def _owner_can_use_ai(owner_id: str) -> None:
             raise ApiError("机器人所属账号没有 AI 使用权限", code=403)
 
 
+async def _resolve_exec_identity(bot: UserBot, sender_id: str) -> tuple[str, str | None]:
+    """解析 IM 发送者为执行用户（公司/部门 bot 映射本人，个人 bot 用 owner），校验 AI 权限。"""
+    from app.core.tenancy import set_context
+    from app.services.access.permissions.evaluate import async_effective_permissions
+    from app.services.integrations.bots.scoped import async_resolve_sender
+
+    set_context(None, True)  # 解析阶段跨租户读绑定/用户
+    async with AsyncSessionLocal() as session:
+        user = await async_resolve_sender(
+            {"session": session, "bot": bot, "im_sender_id": sender_id}
+        )
+        perms = await async_effective_permissions({"session": session, "user": user})
+        if user.role != "super_admin" and "ai.use" not in perms:
+            raise ApiError("发送者没有 AI 使用权限", code=403)
+        return user.id, user.tenant_id
+
+
 async def _resolve_conversation(params: dict) -> str:
     """创建或复用平台聊天对应的 Agent 会话。"""
     async with AsyncSessionLocal() as session:
@@ -139,7 +156,8 @@ async def async_handle_webhook(params: dict) -> dict:
     if not await _mark_event_once(event_key):
         raise ApiError("该事件已处理", code=409)
 
-    await _owner_can_use_ai(bot.user_id)
+    exec_user_id, exec_tenant_id = await _resolve_exec_identity(bot, event.sender_id)
+    set_context(exec_tenant_id, False)  # 以发送者本人租户上下文执行（权限隔离）
     conversation_key = hashlib.sha256(
         f"{bot_id}:{event.chat_type}:{event.chat_id}:{event.sender_id}".encode("utf-8")
     ).hexdigest()
@@ -152,7 +170,7 @@ async def async_handle_webhook(params: dict) -> dict:
         conversation_id = await _resolve_conversation(
             {
                 "bot_id": bot.id,
-                "owner_id": bot.user_id,
+                "owner_id": exec_user_id,
                 "conversation_key": conversation_key,
                 "text": event.text,
                 "now": datetime.now(timezone.utc),
@@ -162,7 +180,7 @@ async def async_handle_webhook(params: dict) -> dict:
             reply = await asyncio.wait_for(
                 async_run_turn(
                     {
-                        "user_id": bot.user_id,
+                        "user_id": exec_user_id,
                         "conversation_id": conversation_id,
                         "content": event.text,
                         "tools_enabled": bot.tools_enabled,

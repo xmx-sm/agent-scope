@@ -1,8 +1,16 @@
 """机器人平台适配器。"""
 
 from app.services.integrations.bots.platforms.webhook import WebhookAdapter
+from app.services.integrations.bots.platforms.dingtalk import DingTalkAdapter
+from app.services.integrations.bots.platforms.wecom import WeComAdapter
+from app.services.integrations.bots.platforms.qq import QQAdapter
 
-_ADAPTERS = {"webhook": WebhookAdapter}
+_ADAPTERS = {
+    "webhook": WebhookAdapter,
+    "dingtalk": DingTalkAdapter,
+    "wecom": WeComAdapter,
+    "qq": QQAdapter,
+}
 
 
 def _get_adapter(platform: str):

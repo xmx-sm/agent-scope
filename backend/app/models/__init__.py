@@ -35,7 +35,7 @@ from app.models.access import (
     UserToolMode,
     UserToolPermission,
 )
-from app.models.integrations import BotSessionMap, UserBot
+from app.models.integrations import BotIdentityMap, BotSessionMap, BotWorker, UserBot
 from app.models.system import Menu, RolePermission, SystemConfig, TenantConfig, UserMenuPref
 
 __all__ = [
@@ -73,6 +73,8 @@ __all__ = [
     "ToolApprovalRequest",
     "ToolPolicy",
     "BotSessionMap",
+    "BotIdentityMap",
+    "BotWorker",
     "UserBot",
     "SystemConfig",
     "RolePermission",

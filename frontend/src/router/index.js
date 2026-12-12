@@ -155,6 +155,18 @@ const routes = [
         meta: { title: '公司组织架构', permission: 'tenant.org' }
       },
       {
+        path: 'tenant/bots',
+        name: 'ScopedBots',
+        component: () => import('../views/admin/ScopedBots.vue'),
+        meta: { title: '公司机器人', permission: 'tenant.org' }
+      },
+      {
+        path: 'admin/bot-workers',
+        name: 'BotWorkers',
+        component: () => import('../views/admin/BotWorkers.vue'),
+        meta: { title: '机器人进程管理', permission: 'admin.users', superAdminOnly: true }
+      },
+      {
         path: 'admin/tenants',
         name: 'TenantManage',
         component: () => import('../views/admin/TenantManage.vue'),

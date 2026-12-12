@@ -284,6 +284,7 @@ async def init_db() -> None:
             await _migrate_tenancy(conn)
             await _migrate_identities(conn)
             await _migrate_org(conn)
+            await _migrate_bots(conn)
             await _ensure_app_role(conn)
             await _enable_rls(conn)
 
@@ -395,6 +396,15 @@ async def _migrate_org(conn) -> None:
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_vector_share_scope "
         "ON vector_library_shares (library_id, scope_type, target_id)"
     ))
+
+
+async def _migrate_bots(conn) -> None:
+    """机器人归属与双模：加 scope_type/scope_id/mode，存量回填为个人。"""
+    await conn.execute(text("ALTER TABLE user_bots ADD COLUMN IF NOT EXISTS scope_type VARCHAR(20) NOT NULL DEFAULT 'user'"))
+    await conn.execute(text("ALTER TABLE user_bots ADD COLUMN IF NOT EXISTS scope_id VARCHAR(36)"))
+    await conn.execute(text("ALTER TABLE user_bots ADD COLUMN IF NOT EXISTS mode VARCHAR(20) NOT NULL DEFAULT 'callback'"))
+    await conn.execute(text("UPDATE user_bots SET scope_id = user_id WHERE scope_type = 'user' AND scope_id IS NULL"))
+    await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_user_bots_scope_id ON user_bots (scope_id)"))
 
 
 async def _ensure_app_role(conn) -> None:

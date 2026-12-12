@@ -27,6 +27,7 @@ TENANT_TABLES: tuple[str, ...] = (
     "tool_approval_requests",
     "user_bots",
     "bot_session_maps",
+    "bot_identity_maps",
     "user_skills",
     "user_mcps",
     "user_subagents",
