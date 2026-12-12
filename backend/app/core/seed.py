@@ -7,11 +7,11 @@ import json
 import logging
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models import Menu, RolePermission, SystemConfig, User
+from app.models import Menu, RolePermission, SystemConfig, Tenant, User
 from app.core.permissions import DEFAULT_ROLE_PERMISSIONS, PERMISSIONS, ROLE_LABELS
 from app.services.config.meta import CONFIG_DEFINITIONS
 from app.core.security import hash_password
@@ -125,7 +125,14 @@ SEED_MENUS: list[dict[str, Any]] = [
 async def async_seed(params: dict) -> None:
     """参数：session"""
     session: AsyncSession = params["session"]
+    if session.bind is not None and session.bind.dialect.name == "postgresql":
+        await session.execute(text("SELECT pg_advisory_xact_lock(727272)"))
     created_users = 0
+    from app.core.database import DEFAULT_TENANT_ID
+
+    if await session.get(Tenant, DEFAULT_TENANT_ID) is None:
+        session.add(Tenant(id=DEFAULT_TENANT_ID, name="默认租户", plan="free", is_active=True))
+        await session.flush()
     seed_users = _seed_users()
     for spec in seed_users:
         exists = (
@@ -133,11 +140,14 @@ async def async_seed(params: dict) -> None:
         ).scalar_one_or_none()
         if exists:
             continue
+        is_platform = spec["role"] == "super_admin"
         user = User(
             username=spec["username"],
             nickname=spec["nickname"],
             email=spec["email"],
             role=spec["role"],
+            is_platform_admin=is_platform,
+            tenant_id=None if is_platform else DEFAULT_TENANT_ID,
             password_hash=hash_password(settings.seed_admin_password),
             is_active=True,
         )

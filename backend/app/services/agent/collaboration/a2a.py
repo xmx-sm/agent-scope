@@ -766,11 +766,12 @@ async def resolve_inbound_session(params: dict) -> str:
         user_id=peer.owner_user_id,
         title=f"A2A · {peer.name} · {hint}"[:200],
         origin="a2a",
+        tenant_id=peer.tenant_id,
     )
     session.add(conv)
     await session.flush()
     session.add(
-        A2ASessionMap(peer_id=peer.id, session_hint=hint, conversation_id=conv.id)
+        A2ASessionMap(peer_id=peer.id, session_hint=hint, conversation_id=conv.id, tenant_id=peer.tenant_id)
     )
     await session.commit()
     return conv.id
@@ -789,11 +790,14 @@ async def async_inbound_invoke(params: dict) -> dict:
         raise ApiError("密钥无效或伙伴未启用", code=401)
     if body.agent_name != peer.name:
         raise ApiError(f"未知智能体：{body.agent_name}", code=404)
+    from app.core.tenancy import set_context
+
+    set_context(peer.tenant_id, False)  # 入站调用归入伙伴所属租户
     if await _count_today(session, peer.id, "in") >= peer.max_calls_per_day:
         session.add(
             A2AInvocation(
                 peer_id=peer.id, direction="in", status="quota", prompt=body.message,
-                response="今日调用额度已用完",
+                response="今日调用额度已用完", tenant_id=peer.tenant_id,
             )
         )
         await session.commit()
@@ -818,6 +822,7 @@ async def async_inbound_invoke(params: dict) -> dict:
             A2AInvocation(
                 peer_id=peer.id, direction="in", status="error", conversation_id=cid,
                 prompt=body.message, response=str(exc)[:2000], elapsed_ms=elapsed,
+                tenant_id=peer.tenant_id,
             )
         )
         await session.commit()
@@ -827,7 +832,7 @@ async def async_inbound_invoke(params: dict) -> dict:
         A2AInvocation(
             peer_id=peer.id, direction="in", status="ok", conversation_id=cid,
             prompt=body.message, response=str(result.get("content") or "")[:4000],
-            elapsed_ms=elapsed,
+            elapsed_ms=elapsed, tenant_id=peer.tenant_id,
         )
     )
     await session.commit()

@@ -16,6 +16,10 @@ logger = logging.getLogger("knowledge.worker")
 
 async def async_knowledge_worker(params: dict) -> None:
     """知识库解析 worker：自动入队并按配置并发解析。参数：stop。"""
+    from app.core.tenancy import set_context
+    from app.models import VectorDocument
+
+    set_context(None, True)  # 跨租户扫描入队
     stop: asyncio.Event = params["stop"]
     while not stop.is_set():
         interval = 5
@@ -42,6 +46,10 @@ async def async_knowledge_worker(params: dict) -> None:
                     """执行单个已认领的解析任务。"""
                     async with semaphore:
                         try:
+                            async with AsyncSessionLocal() as probe:
+                                doc = await probe.get(VectorDocument, item["document_id"])
+                                tid = doc.tenant_id if doc is not None else None
+                            set_context(tid, False)
                             async with AsyncSessionLocal() as session:
                                 await async_run_claimed(
                                     {"session": session, "document_id": item["document_id"]}

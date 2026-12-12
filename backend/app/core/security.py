@@ -50,6 +50,8 @@ def create_token(
     jti: str | None = None,
     family_id: str | None = None,
     token_version: int | None = None,
+    tenant_id: str | None = None,
+    is_platform_admin: bool = False,
 ) -> str:
     now = datetime.now(timezone.utc)
     if token_type == "refresh":
@@ -64,6 +66,8 @@ def create_token(
         "type": token_type,
         "iat": now,
         "exp": expire,
+        "tid": tenant_id or "",
+        "plat": 1 if is_platform_admin else 0,
     }
     if jti is not None:
         payload["jti"] = jti

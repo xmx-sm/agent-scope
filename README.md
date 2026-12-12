@@ -659,3 +659,16 @@ git remote -v
 git push origin master
 git push github master
 ```
+
+---
+
+## 十二、SaaS 形态（v0.33.0）
+
+支持 **单机多 worker** 与 **B2B 多租户**：
+
+- 多 worker：SSE 生成态与并发名额落 Redis（跨 worker 续传/共享），启动迁移 advisory lock 串行化。
+- 多租户：`tenants` + 租户内表 `tenant_id` + PostgreSQL 行级安全（RLS）兜底；JWT 携带租户，
+  会话工厂按上下文设 GUC，`before_insert` 自动盖章。平台超管（`is_platform_admin`）跨租户运营，
+  租户内 super_admin/admin/user 管理本组织；注册即自助开户建租户。
+- **部署要点**：RLS 对超级用户无效，运行时须用非超级用户角色连接（`DB_APP_URL`），
+  迁移用 owner（`DATABASE_URL`）。详见 `backend/doc/数据库说明.md` v0.33.0。

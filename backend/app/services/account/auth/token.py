@@ -91,6 +91,7 @@ async def async_issue_tokens(params: dict) -> dict:
         "refresh",
         jti=jti,
         family_id=family_id,
+        tenant_id=user.tenant_id, is_platform_admin=user.is_platform_admin,
     )
     session.add(
         RefreshTokenSession(
@@ -106,6 +107,7 @@ async def async_issue_tokens(params: dict) -> dict:
         "access_token": create_token(
             user.id, user.role, "access",
             expires_minutes=minutes, token_version=user.token_version,
+            tenant_id=user.tenant_id, is_platform_admin=user.is_platform_admin,
         ),
         "refresh_token": refresh_token,
         "user": user_public(user),
@@ -168,6 +170,7 @@ async def async_refresh(params: dict) -> dict:
         "refresh",
         jti=next_jti,
         family_id=family_id,
+        tenant_id=user.tenant_id, is_platform_admin=user.is_platform_admin,
     )
     current.revoked_at = utc_now()
     current.replaced_by_jti = next_jti
@@ -185,6 +188,7 @@ async def async_refresh(params: dict) -> dict:
         "access_token": create_token(
             user.id, user.role, "access",
             expires_minutes=minutes, token_version=user.token_version,
+            tenant_id=user.tenant_id, is_platform_admin=user.is_platform_admin,
         ),
         "refresh_token": refresh_token,
         "user": user_public(user),

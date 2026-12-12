@@ -2,17 +2,28 @@
 
 from typing import Annotated, Any
 
-from fastapi import Depends, Request
+from fastapi import Depends
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
+from app.core.database import AsyncSessionLocal, get_db
 from app.models import User
 from app.core.security import decode_token
+from app.core.tenancy import set_context, reset_context
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+async def get_bypass_db():
+    """跨租户会话：登录/注册/刷新/后台任务用（RLS bypass）。"""
+    tokens = set_context(None, True)
+    try:
+        async with AsyncSessionLocal() as session:
+            yield session
+    finally:
+        reset_context(tokens)
 
 
 class ApiError(Exception):
@@ -45,6 +56,8 @@ def user_public(user: User) -> dict[str, Any]:
         "phone": user.phone,
         "avatar": user.avatar,
         "role": user.role,
+        "is_platform_admin": user.is_platform_admin,
+        "tenant_id": user.tenant_id,
         "leader_id": user.leader_id,
         "is_active": user.is_active,
         "created_at": user.created_at.isoformat() if user.created_at else None,
@@ -68,6 +81,10 @@ async def get_current_user(
         raise ApiError("账号已被禁用", code=403)
     if int(payload.get("ver") or 0) != int(user.token_version or 0):
         raise ApiError("登录状态已失效，请重新登录", code=401)
+    if bool(payload.get("plat")) != bool(user.is_platform_admin):
+        raise ApiError("登录状态已失效，请重新登录", code=401)
+    if (payload.get("tid") or None) != (user.tenant_id or None):
+        raise ApiError("登录状态已失效，请重新登录", code=401)
     return user
 
 
@@ -75,8 +92,8 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 async def require_super_admin(user: CurrentUser) -> User:
-    if user.role != "super_admin":
-        raise ApiError("仅超级管理员可操作", code=403)
+    if not user.is_platform_admin:
+        raise ApiError("仅平台超级管理员可操作", code=403)
     return user
 
 

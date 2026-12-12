@@ -4,8 +4,7 @@ from fastapi import APIRouter, Depends, Security
 from fastapi.security import APIKeyHeader
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
-from app.core.deps import ApiError, ok
+from app.core.deps import ApiError, get_bypass_db, ok
 from app.schemas.agent.collaboration import A2AInboundIn
 from app.services.agent.collaboration import a2a as a2a_service
 
@@ -15,7 +14,7 @@ a2a_key_header = APIKeyHeader(name="X-Api-Key", auto_error=False)
 
 @router.get("/agents")
 async def a2a_agents(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_bypass_db),
     api_key: str | None = Security(a2a_key_header),
 ):
     peer = await a2a_service.resolve_inbound_peer({"session": db, "api_key": api_key or ""})
@@ -27,7 +26,7 @@ async def a2a_agents(
 @router.post("/invoke")
 async def a2a_invoke(
     body: A2AInboundIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_bypass_db),
     api_key: str | None = Security(a2a_key_header),
 ):
     return ok(

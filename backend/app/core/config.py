@@ -6,7 +6,7 @@ from pathlib import Path
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 
 class Settings(BaseSettings):
@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     database_url: str = "postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/agent_scope"
+    # 运行时 least-privilege 连接（非超级用户，受 RLS 约束）；为空则与 database_url 相同。
+    # 迁移/建表仍用 database_url（owner）。设置后多租户 RLS 才真正强制生效。
+    db_app_url: str = ""
     db_pool_size: int = Field(default=5, ge=1)
     db_max_overflow: int = Field(default=10, ge=0)
     db_pool_timeout: int = Field(default=30, ge=1)

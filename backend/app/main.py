@@ -31,6 +31,9 @@ logger = logging.getLogger("app")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
+    from app.core.tenancy import set_context
+
+    set_context(None, True)  # 种子写入跨租户（平台初始化）
     async with AsyncSessionLocal() as session:
         await async_seed({"session": session})
     redis = await async_get_redis_client()

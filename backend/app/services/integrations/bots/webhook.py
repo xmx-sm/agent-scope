@@ -109,6 +109,9 @@ async def _resolve_conversation(params: dict) -> str:
 
 async def async_handle_webhook(params: dict) -> dict:
     """验签、解析、映射会话并调用 Agent。参数：request / bot_id。"""
+    from app.core.tenancy import set_context
+
+    set_context(None, True)  # 公开验签阶段跨租户读机器人
     request = params["request"]
     bot_id = params["bot_id"]
     raw_body = await request.body()
@@ -119,6 +122,7 @@ async def async_handle_webhook(params: dict) -> dict:
         raise ApiError("机器人调用过于频繁，请稍后重试", code=429)
 
     bot = await _load_bot(bot_id)
+    set_context(bot.tenant_id, False)  # 切到机器人所属租户，会话/消息正确归属
     adapter = _get_adapter(bot.platform)
     secret = await async_decrypt_credential({"bot": bot})
     try:

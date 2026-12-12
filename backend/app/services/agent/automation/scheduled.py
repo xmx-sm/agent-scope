@@ -343,6 +343,15 @@ async def _execute(job_id: str) -> None:
     参数：job_id。
     """
     from app.core.database import AsyncSessionLocal
+    from app.core.tenancy import set_context
+
+    # 先以 bypass 取任务所属租户，再在该租户上下文内执行（生成的会话/消息正确归属）。
+    async with AsyncSessionLocal() as session:
+        job = await session.get(UserScheduledJob, job_id)
+        if job is None or not job.enabled:
+            return
+        tenant_id = job.tenant_id
+    set_context(tenant_id, False)
 
     async with _sem:
         _running.add(job_id)
@@ -457,6 +466,9 @@ async def async_tick(params: dict) -> int:
 
 async def async_scheduler_worker(params: dict) -> None:
     """定时任务 worker：每 60 秒扫描并认领到期任务。参数：stop。"""
+    from app.core.tenancy import set_context
+
+    set_context(None, True)  # 跨租户扫描到期任务
     stop: asyncio.Event = params["stop"]
     while not stop.is_set():
         try:

@@ -103,6 +103,9 @@ def _header_value(scope: dict[str, Any], name: bytes) -> str:
 
 async def _resolve_peer_id(api_key: str) -> str:
     """把入站 API Key 解析为已启用的伙伴 ID。"""
+    from app.core.tenancy import set_context
+
+    set_context(None, True)
     async with AsyncSessionLocal() as session:
         peer = await resolve_inbound_peer({"session": session, "api_key": api_key})
     return peer.id if peer is not None else ""
@@ -191,6 +194,9 @@ async def _get_peer(context: RequestContext) -> A2APeer | None:
             or peer.direction not in ("inbound", "both")
         ):
             return None
+        from app.core.tenancy import set_context
+
+        set_context(peer.tenant_id, False)
         return peer
 
 
@@ -207,6 +213,7 @@ async def _ensure_conversation(peer: A2APeer, context_id: str, title: str) -> st
             user_id=peer.owner_user_id,
             title=f"[A2A] {peer.name} · {title}"[:200],
             origin="a2a",
+            tenant_id=peer.tenant_id,
         )
         session.add(conv)
         try:

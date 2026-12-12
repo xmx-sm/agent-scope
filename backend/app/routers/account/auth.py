@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import CurrentUser, ok
+from app.core.deps import CurrentUser, get_bypass_db, ok
 from app.schemas import ChangePasswordIn, LoginIn, RefreshIn, RegisterIn
 from app.services.account.auth import login as login_service
 from app.services.account.auth import password as password_service
@@ -24,7 +24,7 @@ def _client_ip(request: Request) -> str:
 
 
 @router.post("/register")
-async def register(body: RegisterIn, request: Request, db: AsyncSession = Depends(get_db)):
+async def register(body: RegisterIn, request: Request, db: AsyncSession = Depends(get_bypass_db)):
     result = await register_service.async_register(
         {"session": db, "data": body.model_dump(), "ip": _client_ip(request)}
     )
@@ -32,7 +32,7 @@ async def register(body: RegisterIn, request: Request, db: AsyncSession = Depend
 
 
 @router.post("/login")
-async def login(body: LoginIn, request: Request, db: AsyncSession = Depends(get_db)):
+async def login(body: LoginIn, request: Request, db: AsyncSession = Depends(get_bypass_db)):
     result = await login_service.async_login(
         {
             "session": db,
@@ -45,7 +45,7 @@ async def login(body: LoginIn, request: Request, db: AsyncSession = Depends(get_
 
 
 @router.post("/refresh")
-async def refresh(body: RefreshIn, db: AsyncSession = Depends(get_db)):
+async def refresh(body: RefreshIn, db: AsyncSession = Depends(get_bypass_db)):
     result = await token_service.async_refresh(
         {"session": db, "refresh_token": body.refresh_token}
     )
@@ -53,7 +53,7 @@ async def refresh(body: RefreshIn, db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/logout")
-async def logout(body: RefreshIn, db: AsyncSession = Depends(get_db)):
+async def logout(body: RefreshIn, db: AsyncSession = Depends(get_bypass_db)):
     await token_service.async_logout(
         {"session": db, "refresh_token": body.refresh_token}
     )
