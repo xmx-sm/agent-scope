@@ -32,7 +32,9 @@ class KnowledgeSearchIn(BaseModel):
 
 
 class LibraryShareIn(BaseModel):
-    target_user_id: str
+    target_user_id: str | None = None
+    scope_type: str = "user"
+    target_id: str | None = None
     permission: str = "read"
 
 

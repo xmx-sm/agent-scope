@@ -58,6 +58,7 @@ def user_public(user: User) -> dict[str, Any]:
         "role": user.role,
         "is_platform_admin": user.is_platform_admin,
         "tenant_id": user.tenant_id,
+        "department_id": user.department_id,
         "leader_id": user.leader_id,
         "is_active": user.is_active,
         "created_at": user.created_at.isoformat() if user.created_at else None,

@@ -9,11 +9,12 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import ApiError
 from app.models import (
+    Department,
     User,
     VectorChunk,
     VectorDocument,
@@ -183,6 +184,28 @@ def _public_library(row: VectorLibrary, permission: str = "owner") -> dict:
     }
 
 
+async def _user_scope(session: AsyncSession, user_id: str) -> tuple[str | None, str | None]:
+    """返回用户的 (tenant_id, department_id)，用于共享匹配。"""
+    u = await session.get(User, user_id)
+    return (u.tenant_id if u else None, u.department_id if u else None)
+
+
+def _share_match(user_id: str, tenant_id: str | None, department_id: str | None):
+    """共享匹配条件：人对人 / 部门 / 公司。"""
+    conds = [
+        and_(VectorLibraryShare.scope_type == "user", VectorLibraryShare.target_user_id == user_id)
+    ]
+    if department_id:
+        conds.append(
+            and_(VectorLibraryShare.scope_type == "department", VectorLibraryShare.target_id == department_id)
+        )
+    if tenant_id:
+        conds.append(
+            and_(VectorLibraryShare.scope_type == "tenant", VectorLibraryShare.target_id == tenant_id)
+        )
+    return or_(*conds)
+
+
 async def _accessible(
     session: AsyncSession, user_id: str, library_id: str, write: bool = False
 ) -> tuple[VectorLibrary, str]:
@@ -194,19 +217,21 @@ async def _accessible(
         raise ApiError("向量库不存在", code=404)
     if row.user_id == user_id:
         return row, "owner"
-    share = (
+    tenant_id, department_id = await _user_scope(session, user_id)
+    shares = (
         await session.execute(
             select(VectorLibraryShare).where(
                 VectorLibraryShare.library_id == library_id,
-                VectorLibraryShare.target_user_id == user_id,
+                _share_match(user_id, tenant_id, department_id),
             )
         )
-    ).scalar_one_or_none()
-    if share is None:
+    ).scalars().all()
+    if not shares:
         raise ApiError("无权访问该向量库", code=403)
-    if write and share.permission != "read_write":
+    permission = "read_write" if any(s.permission == "read_write" for s in shares) else "read"
+    if write and permission != "read_write":
         raise ApiError("该共享向量库只读", code=403)
-    return row, share.permission
+    return row, permission
 
 
 async def _accessible_ids(session: AsyncSession, user_id: str) -> list[str]:
@@ -218,10 +243,11 @@ async def _accessible_ids(session: AsyncSession, user_id: str) -> list[str]:
             select(VectorLibrary.id).where(VectorLibrary.user_id == user_id)
         )
     ).scalars().all()
+    tenant_id, department_id = await _user_scope(session, user_id)
     shared = (
         await session.execute(
             select(VectorLibraryShare.library_id).where(
-                VectorLibraryShare.target_user_id == user_id
+                _share_match(user_id, tenant_id, department_id)
             )
         )
     ).scalars().all()
@@ -242,12 +268,13 @@ async def async_libraries(params: dict) -> list[dict]:
             .order_by(VectorLibrary.name)
         )
     ).scalars().all()
+    tenant_id, department_id = await _user_scope(session, user_id)
     shares = (
         await session.execute(
             select(VectorLibraryShare, VectorLibrary, User)
             .join(VectorLibrary, VectorLibrary.id == VectorLibraryShare.library_id)
             .join(User, User.id == VectorLibrary.user_id)
-            .where(VectorLibraryShare.target_user_id == user_id)
+            .where(_share_match(user_id, tenant_id, department_id))
             .order_by(VectorLibrary.name)
         )
     ).all()
@@ -271,7 +298,11 @@ async def async_libraries(params: dict) -> list[dict]:
             ).scalar_one()
         )
         result.append(item)
+    seen_shared = set()
     for share, row, owner in shares:
+        if row.id in seen_shared:
+            continue
+        seen_shared.add(row.id)
         item = _public_library(row, share.permission)
         item["owner_name"] = owner.nickname or owner.username
         docs = (
@@ -428,27 +459,49 @@ async def async_library_test(params: dict) -> dict:
 
 
 async def async_share_add(params: dict) -> dict:
-    """共享向量库给指定用户。
+    """共享向量库给指定用户 / 部门 / 公司。
 
-        参数：permission / session / library_id / user_id / target_user_id。
+        参数：permission / session / library_id / user_id / scope_type / target_id / target_user_id。
         """
     session: AsyncSession = params["session"]
     library = await session.get(VectorLibrary, params["library_id"])
     if library is None or library.user_id != params["user_id"]:
         raise ApiError("向量库不存在", code=404)
-    target = await session.get(User, params["target_user_id"])
-    if target is None or not target.is_active:
-        raise ApiError("目标用户不存在", code=404)
-    if target.id == params["user_id"]:
-        raise ApiError("不能共享给自己")
+    scope_type = str(params.get("scope_type") or "user")
     permission = str(params.get("permission") or "read")
     if permission not in ("read", "read_write"):
         raise ApiError("权限只支持 read/read_write")
+
+    target_user_id = None
+    if scope_type == "user":
+        tid = params.get("target_user_id") or params.get("target_id")
+        target = await session.get(User, tid)
+        if target is None or not target.is_active:
+            raise ApiError("目标用户不存在", code=404)
+        if target.id == params["user_id"]:
+            raise ApiError("不能共享给自己")
+        if target.tenant_id != library.tenant_id:
+            raise ApiError("不能跨公司共享", code=403)
+        target_id = target.id
+        target_user_id = target.id
+    elif scope_type == "department":
+        target_id = params.get("target_id")
+        dept = await session.get(Department, target_id)
+        if dept is None or dept.tenant_id != library.tenant_id:
+            raise ApiError("部门不存在或不属于本公司", code=404)
+    elif scope_type == "tenant":
+        target_id = library.tenant_id
+        if not target_id:
+            raise ApiError("该库无所属公司，无法共享到公司", code=400)
+    else:
+        raise ApiError("scope_type 只支持 user/department/tenant")
+
     row = (
         await session.execute(
             select(VectorLibraryShare).where(
                 VectorLibraryShare.library_id == library.id,
-                VectorLibraryShare.target_user_id == target.id,
+                VectorLibraryShare.scope_type == scope_type,
+                VectorLibraryShare.target_id == target_id,
             )
         )
     ).scalar_one_or_none()
@@ -456,18 +509,20 @@ async def async_share_add(params: dict) -> dict:
         row = VectorLibraryShare(
             library_id=library.id,
             owner_user_id=params["user_id"],
-            target_user_id=target.id,
+            target_user_id=target_user_id,
+            scope_type=scope_type,
+            target_id=target_id,
             permission=permission,
         )
         session.add(row)
     else:
         row.permission = permission
     await session.commit()
-    return {"library_id": library.id, "target_user_id": target.id, "permission": permission}
+    return {"library_id": library.id, "scope_type": scope_type, "target_id": target_id, "permission": permission}
 
 
 async def async_shares(params: dict) -> list[dict]:
-    """列出向量库共享成员。
+    """列出向量库共享（用户 / 部门 / 公司）。
 
         参数：session / library_id / user_id。
         """
@@ -477,39 +532,57 @@ async def async_shares(params: dict) -> list[dict]:
         raise ApiError("向量库不存在", code=404)
     rows = (
         await session.execute(
-            select(VectorLibraryShare, User)
-            .join(User, User.id == VectorLibraryShare.target_user_id)
-            .where(VectorLibraryShare.library_id == library.id)
+            select(VectorLibraryShare).where(VectorLibraryShare.library_id == library.id)
         )
-    ).all()
-    return [
-        {
-            "id": share.id,
-            "target_user_id": share.target_user_id,
-            "target_name": user.nickname or user.username,
-            "target_account": user.username,
-            "permission": share.permission,
-            "created_at": share.created_at.isoformat() if share.created_at else None,
-        }
-        for share, user in rows
-    ]
+    ).scalars().all()
+    result = []
+    for share in rows:
+        name = ""
+        account = ""
+        if share.scope_type == "user":
+            u = await session.get(User, share.target_user_id)
+            name = (u.nickname or u.username) if u else share.target_user_id
+            account = u.username if u else ""
+        elif share.scope_type == "department":
+            d = await session.get(Department, share.target_id)
+            name = d.name if d else share.target_id
+        elif share.scope_type == "tenant":
+            name = "全公司"
+        result.append(
+            {
+                "id": share.id,
+                "scope_type": share.scope_type,
+                "target_id": share.target_id,
+                "target_user_id": share.target_user_id,
+                "target_name": name,
+                "target_account": account,
+                "permission": share.permission,
+                "created_at": share.created_at.isoformat() if share.created_at else None,
+            }
+        )
+    return result
 
 
 async def async_share_remove(params: dict) -> None:
     """取消向量库共享。
 
-        参数：session / library_id / user_id / target_user_id。
+        参数：session / library_id / user_id / share_id（或 scope_type+target_id / target_user_id）。
         """
     session: AsyncSession = params["session"]
     library = await session.get(VectorLibrary, params["library_id"])
     if library is None or library.user_id != params["user_id"]:
         raise ApiError("向量库不存在", code=404)
-    await session.execute(
-        delete(VectorLibraryShare).where(
-            VectorLibraryShare.library_id == library.id,
-            VectorLibraryShare.target_user_id == params["target_user_id"],
+    stmt = delete(VectorLibraryShare).where(VectorLibraryShare.library_id == library.id)
+    if params.get("share_id"):
+        stmt = stmt.where(VectorLibraryShare.id == params["share_id"])
+    elif params.get("scope_type") and params.get("target_id"):
+        stmt = stmt.where(
+            VectorLibraryShare.scope_type == params["scope_type"],
+            VectorLibraryShare.target_id == params["target_id"],
         )
-    )
+    else:
+        stmt = stmt.where(VectorLibraryShare.target_user_id == params["target_user_id"])
+    await session.execute(stmt)
     await session.commit()
 
 

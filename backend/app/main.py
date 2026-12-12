@@ -36,6 +36,15 @@ async def lifespan(app: FastAPI):
     set_context(None, True)  # 种子写入跨租户（平台初始化）
     async with AsyncSessionLocal() as session:
         await async_seed({"session": session})
+    # 存量用户文件目录迁入公司层级（一次性）
+    from sqlalchemy import select as _select
+    from app.models import User as _User
+    from app.services.agent.runtime.scope_bridge import migrate_user_dirs
+    async with AsyncSessionLocal() as session:
+        rows = (await session.execute(_select(_User.id, _User.tenant_id))).all()
+        moved = migrate_user_dirs({uid: tid for uid, tid in rows})
+        if moved:
+            logger.info("用户文件目录迁入公司层级：%s 个", moved)
     redis = await async_get_redis_client()
     if redis is not None:
         logger.info("Redis 已连接：%s:%s（限流走 Redis）", settings.redis_host, settings.redis_port)

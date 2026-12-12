@@ -325,6 +325,8 @@ async def knowledge_share_add(
                 "user_id": user.id,
                 "library_id": library_id,
                 "target_user_id": body.target_user_id,
+                "scope_type": body.scope_type,
+                "target_id": body.target_id,
                 "permission": body.permission,
             }
         ),
@@ -346,6 +348,19 @@ async def knowledge_share_remove(
             "library_id": library_id,
             "target_user_id": target_user_id,
         }
+    )
+    return ok(None, "已取消共享")
+
+
+@router.delete("/knowledge/libraries/{library_id}/shares/id/{share_id}")
+async def knowledge_share_remove_by_id(
+    library_id: str,
+    share_id: str,
+    user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+):
+    await knowledge_service.async_share_remove(
+        {"session": db, "user_id": user.id, "library_id": library_id, "share_id": share_id}
     )
     return ok(None, "已取消共享")
 

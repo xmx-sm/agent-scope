@@ -149,6 +149,12 @@ const routes = [
         meta: { title: '公司默认配置', permission: 'tenant.settings' }
       },
       {
+        path: 'tenant/org',
+        name: 'TenantOrg',
+        component: () => import('../views/admin/TenantOrg.vue'),
+        meta: { title: '公司组织架构', permission: 'tenant.org' }
+      },
+      {
         path: 'admin/tenants',
         name: 'TenantManage',
         component: () => import('../views/admin/TenantManage.vue'),

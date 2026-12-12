@@ -9,6 +9,7 @@ from app.core.deps import ApiError, SuperAdmin, ok, require_permission
 from app.models import User
 from app.services.config import tenant_config as tc_service
 from app.services.system import tenant as tenant_service
+from app.services.system import department as dept_service
 from app.services.account.user import command as user_command
 
 router = APIRouter(tags=["公司"])
@@ -159,3 +160,118 @@ async def reset_tenant_member_password(
         {"session": db, "user_id": user_id, "new_password": body.new_password, "operator": operator}
     )
     return ok(None, "密码已重置")
+
+
+# ==================== 部门（公司管理员 / 平台超管） ====================
+
+
+class DepartmentIn(BaseModel):
+    name: str | None = None
+    parent_id: str | None = None
+
+
+class AssignDeptIn(BaseModel):
+    department_id: str | None = None
+
+
+@router.get("/tenant/departments")
+async def list_departments(
+    user: User = Depends(require_permission("tenant.org")),
+    db: AsyncSession = Depends(get_db),
+):
+    return ok(await dept_service.async_list_departments({"session": db, "tenant_id": _tenant_id(user)}))
+
+
+@router.get("/tenant/members")
+async def list_tenant_members(
+    user: User = Depends(require_permission("tenant.org")),
+    db: AsyncSession = Depends(get_db),
+):
+    return ok(await tenant_service.async_tenant_members({"session": db, "tenant_id": _tenant_id(user)}))
+
+
+@router.post("/tenant/departments")
+async def create_department(
+    body: DepartmentIn,
+    user: User = Depends(require_permission("tenant.org")),
+    db: AsyncSession = Depends(get_db),
+):
+    return ok(
+        await dept_service.async_create_department(
+            {"session": db, "tenant_id": _tenant_id(user), "data": body.model_dump()}
+        ),
+        "部门已创建",
+    )
+
+
+@router.put("/tenant/departments/{department_id}")
+async def update_department(
+    department_id: str,
+    body: DepartmentIn,
+    user: User = Depends(require_permission("tenant.org")),
+    db: AsyncSession = Depends(get_db),
+):
+    return ok(
+        await dept_service.async_update_department(
+            {"session": db, "tenant_id": _tenant_id(user), "department_id": department_id,
+             "data": body.model_dump(exclude_unset=True)}
+        ),
+        "部门已更新",
+    )
+
+
+@router.delete("/tenant/departments/{department_id}")
+async def delete_department(
+    department_id: str,
+    user: User = Depends(require_permission("tenant.org")),
+    db: AsyncSession = Depends(get_db),
+):
+    await dept_service.async_delete_department(
+        {"session": db, "tenant_id": _tenant_id(user), "department_id": department_id}
+    )
+    return ok(None, "部门已删除")
+
+
+@router.put("/tenant/members/{user_id}/department")
+async def assign_member_department(
+    user_id: str,
+    body: AssignDeptIn,
+    user: User = Depends(require_permission("tenant.org")),
+    db: AsyncSession = Depends(get_db),
+):
+    return ok(
+        await dept_service.async_assign_department(
+            {"session": db, "tenant_id": _tenant_id(user), "user_id": user_id,
+             "department_id": body.department_id}
+        ),
+        "已调整成员部门",
+    )
+
+
+@router.get("/admin/tenants/{tenant_id}/departments")
+async def admin_list_departments(tenant_id: str, _: SuperAdmin, db: AsyncSession = Depends(get_db)):
+    return ok(await dept_service.async_list_departments({"session": db, "tenant_id": tenant_id}))
+
+
+@router.post("/admin/tenants/{tenant_id}/departments")
+async def admin_create_department(
+    tenant_id: str, body: DepartmentIn, _: SuperAdmin, db: AsyncSession = Depends(get_db)
+):
+    return ok(
+        await dept_service.async_create_department(
+            {"session": db, "tenant_id": tenant_id, "data": body.model_dump()}
+        ),
+        "部门已创建",
+    )
+
+
+@router.put("/admin/tenants/{tenant_id}/members/{user_id}/department")
+async def admin_assign_department(
+    tenant_id: str, user_id: str, body: AssignDeptIn, _: SuperAdmin, db: AsyncSession = Depends(get_db)
+):
+    return ok(
+        await dept_service.async_assign_department(
+            {"session": db, "tenant_id": tenant_id, "user_id": user_id, "department_id": body.department_id}
+        ),
+        "已调整成员部门",
+    )

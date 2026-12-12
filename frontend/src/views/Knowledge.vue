@@ -244,34 +244,39 @@
 
     <el-dialog v-model="shareDialog" :title="`共享「${shareLibrary?.name || ''}」`" :width="isMobile ? '94%' : '560px'">
       <div class="toolbar">
-        <el-select
-          v-model="shareTarget"
-          filterable
-          remote
-          :remote-method="searchCandidates"
-          placeholder="搜索用户"
-          style="flex: 1"
-        >
-          <el-option
-            v-for="user in candidates"
-            :key="user.id"
-            :label="`${user.nickname || user.username}（${user.username}）`"
-            :value="user.id"
-          />
+        <el-select v-model="shareScope" style="width: 110px" @change="onScopeChange">
+          <el-option label="用户" value="user" />
+          <el-option label="部门" value="department" />
+          <el-option label="全公司" value="tenant" />
         </el-select>
-        <el-select v-model="sharePermission" style="width: 120px">
+        <el-select
+          v-if="shareScope === 'user'"
+          v-model="shareTarget"
+          filterable remote :remote-method="searchCandidates"
+          placeholder="搜索用户" style="flex: 1"
+        >
+          <el-option v-for="user in candidates" :key="user.id"
+            :label="`${user.nickname || user.username}（${user.username}）`" :value="user.id" />
+        </el-select>
+        <el-select v-else-if="shareScope === 'department'" v-model="shareTarget" placeholder="选择部门" style="flex: 1">
+          <el-option v-for="d in shareDepts" :key="d.id" :label="d.name" :value="d.id" />
+        </el-select>
+        <span v-else class="muted" style="flex: 1">共享给本公司全体成员</span>
+        <el-select v-model="sharePermission" style="width: 100px">
           <el-option label="只读" value="read" />
           <el-option label="可写" value="read_write" />
         </el-select>
-        <el-button type="primary" :disabled="!shareTarget" @click="addShare">共享</el-button>
+        <el-button type="primary" :disabled="shareScope !== 'tenant' && !shareTarget" @click="addShare">共享</el-button>
       </div>
       <el-table :data="shares" size="small">
-        <el-table-column prop="target_name" label="用户" min-width="130" />
-        <el-table-column prop="target_account" label="账号" min-width="120" />
-        <el-table-column label="权限" width="90">
+        <el-table-column label="范围" width="80">
+          <template #default="{ row }">{{ { user: '用户', department: '部门', tenant: '公司' }[row.scope_type] || row.scope_type }}</template>
+        </el-table-column>
+        <el-table-column prop="target_name" label="对象" min-width="130" />
+        <el-table-column label="权限" width="80">
           <template #default="{ row }">{{ row.permission === 'read_write' ? '可写' : '只读' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="90">
+        <el-table-column label="操作" width="80">
           <template #default="{ row }">
             <el-button link type="danger" @click="removeShare(row)">移除</el-button>
           </template>
@@ -360,6 +365,8 @@ const fileInput = ref(null)
 const shareDialog = ref(false)
 const shareLibrary = ref(null)
 const shareTarget = ref('')
+const shareScope = ref('user')
+const shareDepts = ref([])
 const sharePermission = ref('read')
 const shares = ref([])
 const candidates = ref([])
@@ -673,11 +680,21 @@ async function downloadDocument(row) {
 async function openShare(row) {
   shareLibrary.value = row
   shareTarget.value = ''
+  shareScope.value = 'user'
   sharePermission.value = 'read'
   candidates.value = []
   shareDialog.value = true
   await loadShares()
   await searchCandidates('')
+  await loadShareDepts()
+}
+
+async function loadShareDepts() {
+  try { shareDepts.value = await api.get('/tenant/departments') } catch { shareDepts.value = [] }
+}
+
+function onScopeChange() {
+  shareTarget.value = ''
 }
 
 async function loadShares() {
@@ -702,7 +719,9 @@ async function searchCandidates(keyword) {
 async function addShare() {
   try {
     await api.post(`/agent/knowledge/libraries/${shareLibrary.value.id}/shares`, {
-      target_user_id: shareTarget.value,
+      scope_type: shareScope.value,
+      target_id: shareScope.value === 'user' ? shareTarget.value : (shareScope.value === 'department' ? shareTarget.value : null),
+      target_user_id: shareScope.value === 'user' ? shareTarget.value : null,
       permission: sharePermission.value
     })
     ElMessage.success('已共享')
@@ -717,7 +736,7 @@ async function addShare() {
 async function removeShare(row) {
   try {
     await api.delete(
-      `/agent/knowledge/libraries/${shareLibrary.value.id}/shares/${row.target_user_id}`
+      `/agent/knowledge/libraries/${shareLibrary.value.id}/shares/id/${row.id}`
     )
     ElMessage.success('已取消共享')
     await loadShares()

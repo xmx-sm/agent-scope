@@ -178,9 +178,12 @@ async def async_save(params: dict) -> dict:
     if "enabled" in data:
         cfg.enabled = bool(data["enabled"])
 
-    # 圆桌单独工作区：路径 = user_{id}/{圆桌名}；改名时尽力搬迁，启用时创建
+    # 圆桌单独工作区：路径 = tenant_{tid}/user_{id}/{圆桌名}；改名时尽力搬迁，启用时创建
     cfg.workspace_enabled = bool(data.get("workspace_enabled", cfg.workspace_enabled))
-    new_ws = roundtable_workspace({"user_id": user_id, "name": name})
+    from app.models import User as _User
+    _owner = await session.get(_User, user_id)
+    _tid = _owner.tenant_id if _owner else None
+    new_ws = roundtable_workspace({"user_id": user_id, "tenant_id": _tid, "name": name})
     if old_ws and old_ws != new_ws and os.path.isdir(old_ws) and not os.path.exists(new_ws):
         try:
             os.makedirs(os.path.dirname(new_ws), exist_ok=True)
@@ -252,11 +255,12 @@ async def async_save(params: dict) -> dict:
     return await _cfg_dict(session, cfg)
 
 
-def _safe_remove_workspace(user_id: str, path: str) -> None:
-    """仅删除位于当前用户目录下的圆桌工作区，防越权删除。"""
+def _safe_remove_workspace(user_id: str, path: str, tenant_id: str | None = None) -> None:
+    """仅删除位于当前用户（公司内）目录下的圆桌工作区，防越权删除。"""
     if not path:
         return
-    user_root = os.path.realpath(str(WORKSPACE_ROOT / f"user_{user_id}"))
+    from app.services.agent.runtime.scope_bridge import user_root as _bridge_user_root
+    user_root = os.path.realpath(str(_bridge_user_root(tenant_id, user_id)))
     target = os.path.realpath(path)
     if target == user_root or not target.startswith(user_root + os.sep):
         return
@@ -277,7 +281,9 @@ async def async_delete(params: dict) -> None:
     await session.delete(cfg)
     await session.commit()
     if params.get("remove_workspace", True):
-        _safe_remove_workspace(user_id, workspace_path)
+        from app.models import User as _User
+        _owner = await session.get(_User, user_id)
+        _safe_remove_workspace(user_id, workspace_path, _owner.tenant_id if _owner else None)
 
 
 async def async_enabled(params: dict) -> dict | None:

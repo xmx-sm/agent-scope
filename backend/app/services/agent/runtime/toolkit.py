@@ -25,7 +25,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import User
 from app.services.agent.knowledge import rag as rag_service
 from app.services.agent.runtime.scope_bridge import ROOT  # noqa: F401 确保 scope 路径已注入
-from app.services.agent.runtime.scope_bridge import WORKSPACE_ROOT, user_workspace
+from app.services.agent.runtime.scope_bridge import (
+    WORKSPACE_ROOT,
+    company_dir,
+    dept_dir,
+    user_root as bridge_user_root,
+    user_workspace,
+)
 from app.services.access.security.db_policy import (
     apply_db_policy,
     async_get_db_policy,
@@ -47,33 +53,34 @@ def _within(root: str, path: str) -> bool:
     return target == base or target.startswith(base + os.sep)
 
 
-def _sandbox_tool_files(fn: Callable[..., Awaitable[Any]], workspace: str,
-                        read_root: str, default_mail_dir: bool = False
+def _sandbox_tool_files(fn: Callable[..., Awaitable[Any]], write_roots: list[str],
+                        read_roots: list[str], default_mail_dir: bool = False
                         ) -> Callable[..., Awaitable[Any]]:
-    """限制工具只能读写指定工作目录内的本地文件。
+    """限制工具只能读写授权目录内的本地文件（个人工作区 + 公司/部门共享）。
 
     net / mail 组默认可用：
     - download / screenshot 的 save_path、邮件附件目录会写盘；
     - extract_pdf 的 pdf_path、邮件 attachments 会读本地文件。
     若不在服务端做路径约束，用户可以借这些参数覆盖 backend/.env 或读取源码。
 
-    写入只允许在 workspace；读取额外允许 read_root 下的内容。
-    圆桌成员可把 workspace 指向该圆桌的独立工作区。
+    写入允许在 write_roots（首项为个人工作区）；读取允许在 read_roots。
+    所有根都在公司 tenant_{tid} 硬边界内，_within 按 realpath 防符号链接逃逸。
     """
+    workspace = write_roots[0]
+
     async def call(**kwargs):
         """执行工具前校验工作目录边界。"""
-        # 邮件附件默认落在工作区，避免落到服务端 cwd。
         if default_mail_dir and not kwargs.get("attachment_dir"):
             kwargs["attachment_dir"] = os.path.join(workspace, "email_attachments")
         for key in ("save_path", "attachment_dir"):
             value = kwargs.get(key)
             if value in (None, ""):
                 continue
-            if not _within(workspace, str(value)):
+            if not any(_within(r, str(value)) for r in write_roots):
                 return {
                     "code": 400,
                     "data": None,
-                    "message": f"错误：{key} 必须位于工作目录内（{workspace}）",
+                    "message": f"错误：{key} 必须位于授权工作目录内",
                 }
         read_paths = [kwargs.get("pdf_path")]
         attachments = kwargs.get("attachments")
@@ -82,11 +89,11 @@ def _sandbox_tool_files(fn: Callable[..., Awaitable[Any]], workspace: str,
         for value in read_paths:
             if value in (None, ""):
                 continue
-            if not _within(read_root, str(value)):
+            if not any(_within(r, str(value)) for r in read_roots):
                 return {
                     "code": 400,
                     "data": None,
-                    "message": f"错误：文件路径必须位于工作目录内（{read_root}）",
+                    "message": "错误：文件路径必须位于授权目录内（个人/公司/部门）",
                 }
         params = inspect.signature(fn).parameters
         if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
@@ -287,9 +294,18 @@ async def async_build_toolkit(params: dict) -> Toolkit:
     """
     session: AsyncSession = params["session"]
     user: User = params["user"]
-    user_root = str(WORKSPACE_ROOT / f"user_{user.id}")
+    tid = user.tenant_id
+    user_root = str(bridge_user_root(tid, user.id))
     workspace = str(params.get("workspace") or os.path.join(user_root, "workspace"))
     os.makedirs(workspace, exist_ok=True)
+    # 公司 / 部门共享目录（成员可读写），都在公司硬边界内
+    shared_roots = [str(company_dir(tid))]
+    if user.department_id:
+        shared_roots.append(str(dept_dir(tid, user.department_id)))
+    for r in shared_roots:
+        os.makedirs(r, exist_ok=True)
+    write_roots = [workspace, *shared_roots]
+    read_roots = [user_root, *shared_roots]
     tool_filter = params.get("tool_filter")  # None=沿用用户全部已授权工具；list=成员级收窄
     view = await async_tool_view({"session": session, "user": user})
     email_cfg = await async_tool_config(
@@ -335,7 +351,7 @@ async def async_build_toolkit(params: dict) -> Toolkit:
 
     basic_tools = []
     if group_enabled.get("basic"):
-        backend = LocalBackend(workdir=user_workspace({"user_id": user.id}))
+        backend = LocalBackend(workdir=user_workspace({"user_id": user.id, "tenant_id": tid}))
         readers = {
             "Read": lambda: Read(backend=backend),
             "Glob": lambda: Glob(backend=backend),
@@ -445,12 +461,12 @@ async def async_build_toolkit(params: dict) -> Toolkit:
             "async_db_write_tools": (db_write, "数据库写入（暂不支持）"),
         },
         "net": {
-            "async_req_tools": (_sandbox_tool_files(async_req_tools, workspace, user_root), "HTTP 请求/下载"),
-            "async_crawl_tools": (_sandbox_tool_files(async_crawl_tools, workspace, user_root), "网页抓取/截图"),
+            "async_req_tools": (_sandbox_tool_files(async_req_tools, write_roots, read_roots), "HTTP 请求/下载"),
+            "async_crawl_tools": (_sandbox_tool_files(async_crawl_tools, write_roots, read_roots), "网页抓取/截图"),
         },
         "mail": {
             "async_email_tools": (
-                _sandbox_tool_files(email_run, workspace, user_root, default_mail_dir=True),
+                _sandbox_tool_files(email_run, write_roots, read_roots, default_mail_dir=True),
                 "邮件收发",
             )
         },

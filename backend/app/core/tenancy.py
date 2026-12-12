@@ -50,6 +50,7 @@ TENANT_TABLES: tuple[str, ...] = (
     "roundtable_members",
     "model_presets",
     "tenant_configs",
+    "departments",
 )
 
 # 公司管理员可覆盖的业务默认前缀（排除平台安全/注册/限流/运行时/站点等）

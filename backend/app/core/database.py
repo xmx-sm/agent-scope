@@ -283,6 +283,7 @@ async def init_db() -> None:
                 )
             await _migrate_tenancy(conn)
             await _migrate_identities(conn)
+            await _migrate_org(conn)
             await _ensure_app_role(conn)
             await _enable_rls(conn)
 
@@ -373,6 +374,27 @@ async def _migrate_identities(conn) -> None:
             ), {"id": new_id(), "n": uname, "e": email, "p": ph, "a": active})
             iid = (await conn.execute(text("SELECT id FROM identities WHERE login_name=:n"), {"n": uname})).scalar()
         await conn.execute(text("UPDATE users SET identity_id=:i WHERE id=:u"), {"i": iid, "u": uid})
+
+
+async def _migrate_org(conn) -> None:
+    """部门与知识库共享范围：加列、替换共享唯一约束、回填存量共享。"""
+    await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS department_id VARCHAR(36)"))
+    await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_department_id ON users (department_id)"))
+    await conn.execute(text(
+        "ALTER TABLE vector_library_shares ADD COLUMN IF NOT EXISTS scope_type VARCHAR(20) NOT NULL DEFAULT 'user'"
+    ))
+    await conn.execute(text("ALTER TABLE vector_library_shares ADD COLUMN IF NOT EXISTS target_id VARCHAR(36)"))
+    await conn.execute(text(
+        "UPDATE vector_library_shares SET target_id = target_user_id WHERE target_id IS NULL"
+    ))
+    await conn.execute(text("ALTER TABLE vector_library_shares ALTER COLUMN target_user_id DROP NOT NULL"))
+    # 旧唯一约束 (library_id, target_user_id) → 新 (library_id, scope_type, target_id)
+    await conn.execute(text("ALTER TABLE vector_library_shares DROP CONSTRAINT IF EXISTS uq_vector_share_target"))
+    await conn.execute(text("DROP INDEX IF EXISTS uq_vector_share_target"))
+    await conn.execute(text(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_vector_share_scope "
+        "ON vector_library_shares (library_id, scope_type, target_id)"
+    ))
 
 
 async def _ensure_app_role(conn) -> None:

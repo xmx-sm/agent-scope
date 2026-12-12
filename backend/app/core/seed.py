@@ -124,6 +124,9 @@ SEED_MENUS: list[dict[str, Any]] = [
     {"key": "menu.tenant_config", "parent_key": None, "title": "公司默认配置",
      "path": "/tenant/config", "icon": "OfficeBuilding", "permission": "tenant.settings",
      "super_only": False, "sort_order": 47},
+    {"key": "menu.tenant_org", "parent_key": None, "title": "公司组织架构",
+     "path": "/tenant/org", "icon": "Connection", "permission": "tenant.org",
+     "super_only": False, "sort_order": 48},
     {"key": "menu.tenants", "parent_key": "group.system", "title": "公司管理",
      "path": "/admin/tenants", "icon": "OfficeBuilding", "permission": "admin.users",
      "super_only": True, "sort_order": 15},
@@ -285,6 +288,9 @@ async def async_seed(params: dict) -> None:
             changed = True
         if role == "admin" and "tenant.settings" not in current:
             current.append("tenant.settings")
+            changed = True
+        if role == "admin" and "tenant.org" not in current:
+            current.append("tenant.org")
             changed = True
         filtered = sorted(item for item in current if item in assignable)
         if filtered != sorted(json.loads(row.permissions or "[]")):

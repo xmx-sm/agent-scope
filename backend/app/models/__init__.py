@@ -26,7 +26,7 @@ from app.models.agent import (
 )
 from app.models.common import new_id, utc_now
 from app.models.tenant import Tenant
-from app.models.account import RefreshTokenSession, Identity, User, UserPermissionState
+from app.models.account import RefreshTokenSession, Identity, Department, User, UserPermissionState
 from app.models.access import (
     ToolApprovalRequest,
     ToolPermissionAudit,
@@ -63,6 +63,7 @@ __all__ = [
     "UserScheduledJob",
     "RefreshTokenSession",
     "Identity",
+    "Department",
     "User",
     "UserPermissionState",
     "UserToolMode",

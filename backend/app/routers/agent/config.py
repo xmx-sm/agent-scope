@@ -121,7 +121,7 @@ async def get_workspace(user: CurrentUser):
 
     from app.services.agent.runtime.scope_bridge import user_workspace
 
-    workspace = Path(user_workspace({"user_id": user.id}))
+    workspace = Path(user_workspace({"user_id": user.id, "tenant_id": user.tenant_id}))
     return ok(
         {
             "root": str(workspace.parent),

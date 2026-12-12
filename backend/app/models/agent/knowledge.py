@@ -86,7 +86,7 @@ class VectorChunk(Base):
 class VectorLibraryShare(Base):
     __tablename__ = "vector_library_shares"
     __table_args__ = (
-        UniqueConstraint("library_id", "target_user_id", name="uq_vector_share_target"),
+        UniqueConstraint("library_id", "scope_type", "target_id", name="uq_vector_share_scope"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -95,6 +95,8 @@ class VectorLibraryShare(Base):
         nullable=False, index=True,
     )
     owner_user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
-    target_user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    target_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    scope_type: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
+    target_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     permission: Mapped[str] = mapped_column(String(20), nullable=False, default="read")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
